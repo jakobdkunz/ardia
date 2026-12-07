@@ -232,6 +232,7 @@ impl SettingsDestination {
                 Pane::Plugins => "settings_opens_to_plugins",
                 Pane::Shortcuts => "settings_opens_to_shortcuts",
                 Pane::Advanced => "settings_opens_to_advanced",
+                Pane::Special => "settings_opens_to_special",
             },
         }
     }

@@ -1274,22 +1274,25 @@ fn bookmark_of(c: &Chrome, tab: &Tab) -> Option<ardia_state::ids::BookmarkId> {
 fn actions(c: &Chrome, tab: &Tab) -> Vec<AnyElement> {
     let mut out = Vec::new();
     let pinned = tab.pin.is_some();
-    out.push(action_tile(
-        c,
-        "pin",
-        if pinned { Icon::PinSlash } else { Icon::Pin },
-        if pinned { "Unpin" } else { "Pin" },
-        false,
-        vec![Msg::Store(ardia_state::Action::SetPin {
-            tab: tab.id.clone(),
-            pin: if pinned {
-                None
-            } else {
-                Some(ardia_state::model::TabPin::TILE)
-            },
-        })],
-    ));
-    if !tab.url.is_empty() && c.state.settings.show_bookmarks {
+    let simple = c.state.settings.simple_tab_hover_menu;
+    if !simple {
+        out.push(action_tile(
+            c,
+            "pin",
+            if pinned { Icon::PinSlash } else { Icon::Pin },
+            if pinned { "Unpin" } else { "Pin" },
+            false,
+            vec![Msg::Store(ardia_state::Action::SetPin {
+                tab: tab.id.clone(),
+                pin: if pinned {
+                    None
+                } else {
+                    Some(ardia_state::model::TabPin::TILE)
+                },
+            })],
+        ));
+    }
+    if !simple && !tab.url.is_empty() && c.state.settings.show_bookmarks {
         let existing = bookmark_of(c, tab);
         let msg = match existing.clone() {
             Some(id) => Msg::Store(ardia_state::Action::RemoveBookmark {
@@ -1355,6 +1358,7 @@ fn actions(c: &Chrome, tab: &Tab) -> Vec<AnyElement> {
 }
 
 pub fn tab_card(c: &Chrome, tab: &Tab) -> AnyElement {
+    let actions = actions(c, tab);
     crate::window::chrome::TabHoverCard::new(
         tab,
         c.favicon(tab),
@@ -1362,8 +1366,13 @@ pub fn tab_card(c: &Chrome, tab: &Tab) -> AnyElement {
         c.state.settings.show_full_url_in_tab_hover_menu,
         c.p,
     )
-    .body()
-    .child(action_row(actions(c, tab)))
+    .body_for_sidebar(
+        c.state
+            .settings
+            .simple_tab_hover_menu
+            .then(|| tab.display_title()),
+    )
+    .when(!actions.is_empty(), |body| body.child(action_row(actions)))
     .into_any_element()
 }
 

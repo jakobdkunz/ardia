@@ -39,7 +39,7 @@ fn values(key: &str) -> Vec<Value> {
         "addressBar" => strings(&["toolbar", "sidebar"]),
         "commandBarPlacement" => strings(&["field", "centred", "centredOnClick"]),
         "newTabOpens" => strings(&["page", "commandBar"]),
-        "newTabPosition" => strings(&["top", "bottom", "nextToCurrent"]),
+        "newTabPosition" => strings(&["top", "bottom", "nextToCurrent", "aboveCurrent"]),
         "newTabButtonPosition" => strings(&["top", "bottom"]),
         "cleanUpInactiveTabsAfterMinutes" => {
             vec![Value::Null, json!(720), json!(1440), json!(10080)]

@@ -314,8 +314,10 @@ pub fn marks_for(
     sleeping: bool,
     closed_tile: bool,
 ) -> RowMarks {
-    let faded = (settings.fade_unloaded_tabs && unloaded) || closed_tile;
-    let dim_title = faded || (settings.strike_sleeping_tabs && (sleeping || unloaded));
+    let resting = sleeping || unloaded;
+    let whole = (settings.fade_unloaded_tabs && unloaded) || closed_tile;
+    let faded = whole || (settings.fade_sleeping_icons && resting);
+    let dim_title = whole || (settings.strike_sleeping_tabs && resting);
     RowMarks {
         faded,
         sleeping,

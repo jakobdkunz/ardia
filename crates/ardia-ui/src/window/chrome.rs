@@ -326,10 +326,21 @@ impl TabHoverCard {
 
 impl TabHoverCard {
     pub fn body(&self) -> gpui::Div {
-        self.body_with(render_favicon(&self.favicon, self.icon_side, &self.p))
+        self.body_for_sidebar(None)
     }
 
     pub fn body_with(&self, favicon: gpui::AnyElement) -> gpui::Div {
+        self.body_with_title(favicon, None)
+    }
+
+    pub fn body_for_sidebar(&self, title: Option<String>) -> gpui::Div {
+        self.body_with_title(
+            render_favicon(&self.favicon, self.icon_side, &self.p),
+            title,
+        )
+    }
+
+    fn body_with_title(&self, favicon: gpui::AnyElement, title: Option<String>) -> gpui::Div {
         use crate::sidebar::hover_card::{HEADER, PAD, WIDTH};
         use crate::sidebar::row_look::SPACE_XS;
         let p = &self.p;
@@ -339,7 +350,32 @@ impl TabHoverCard {
             .p(px(PAD))
             .flex()
             .flex_col()
-            .child(
+            .child(if let Some(title) = title {
+                div()
+                    .min_h(px(HEADER))
+                    .flex()
+                    .items_start()
+                    .gap(px(crate::sidebar::tab_row::TITLE_GAP))
+                    .child(
+                        div()
+                            .flex_none()
+                            .h(px(HEADER))
+                            .flex()
+                            .items_center()
+                            .child(favicon),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(px(13.))
+                            .line_height(px(18.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.text)
+                            .whitespace_normal()
+                            .child(title),
+                    )
+            } else {
                 div()
                     .h(px(HEADER))
                     .flex()
@@ -366,8 +402,8 @@ impl TabHoverCard {
                         .weight(FontWeight::MEDIUM)
                         .line_height(18.)
                         .into_any_element(),
-                    }),
-            )
+                    })
+            })
             .when(!self.address.is_empty(), |this| {
                 this.child(
                     div()

@@ -128,6 +128,14 @@ pub const CONFIG_SETTING_KEYS: &[&str] = &[
     "liveFolderIcon",
     "readerTextSize",
     "readerFont",
+    "fadeSleepingIcons",
+    "switchToOpenTabs",
+    "trailingSpaceSearches",
+    "openDownloadsOnStart",
+    "copyUrlButton",
+    "commandBarSiteButton",
+    "simpleTabHoverMenu",
+    "commandBarWidth",
 ];
 
 pub fn same_value(a: &Value, b: &Value) -> bool {

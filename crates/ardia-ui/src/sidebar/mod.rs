@@ -796,7 +796,7 @@ fn field_page(c: &Chrome, show_incognito: bool) -> Vec<AnyElement> {
     );
     let mut trailing = Vec::new();
     if shown.page {
-        let bookmarks = c.state.settings.show_bookmarks;
+        let bookmarks = c.state.settings.show_bookmarks && !c.state.settings.copy_url_button;
         let bookmarked = bookmarks && crate::bookmarks_bar::tab_is_bookmarked(c.state, tab);
         trailing.push(if bookmarks {
             field_control(

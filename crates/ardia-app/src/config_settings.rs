@@ -30,7 +30,10 @@ pub const DESCRIBED: &[(&str, &str)] = &[
     ("autoHideTabs", "must be true or false"),
     ("sidebarSide", "must be left or right"),
     ("hideToolbarWhileScrolling", "must be true or false"),
-    ("newTabPosition", "must be top, bottom or nextToCurrent"),
+    (
+        "newTabPosition",
+        "must be top, bottom, nextToCurrent or aboveCurrent",
+    ),
     ("newTabButtonPosition", "must be top or bottom"),
     ("tabStripMode", "must be classic, simple or genius"),
     ("containerIndicator", "must be tint, lines or glossy"),
@@ -163,6 +166,17 @@ pub const DESCRIBED: &[(&str, &str)] = &[
         "must be small, medium, large, larger or largest",
     ),
     ("readerFont", "must be serif or sans"),
+    ("fadeSleepingIcons", "must be true or false"),
+    ("switchToOpenTabs", "must be true or false"),
+    ("trailingSpaceSearches", "must be true or false"),
+    ("openDownloadsOnStart", "must be true or false"),
+    ("copyUrlButton", "must be true or false"),
+    ("commandBarSiteButton", "must be true or false"),
+    ("simpleTabHoverMenu", "must be true or false"),
+    (
+        "commandBarWidth",
+        "must be a number from 350 to 1200, or null",
+    ),
 ];
 
 pub const EXCLUDED: &[&str] = &[
