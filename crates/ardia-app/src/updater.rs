@@ -2316,12 +2316,12 @@ mod platform {
 
 #[cfg(target_os = "windows")]
 mod platform {
+    use std::cell::RefCell;
     use std::path::PathBuf;
     use std::sync::{Arc, Weak};
     use std::time::Duration;
 
     use base64::Engine as _;
-    use parking_lot::Mutex;
     use serde_json::Value;
 
     use super::{
@@ -2340,31 +2340,48 @@ mod platform {
         data_dir: Option<PathBuf>,
     }
 
-    static ATTACHED: Mutex<Option<Attached>> = Mutex::new(None);
-    static PREFS: Mutex<Option<Prefs>> = Mutex::new(None);
-    static INSTALL: Mutex<Option<Option<Install>>> = Mutex::new(None);
+    thread_local! {
+        static ATTACHED: RefCell<Option<Attached>> = const { RefCell::new(None) };
+        static PREFS: RefCell<Option<Prefs>> = const { RefCell::new(None) };
+        static INSTALL: RefCell<Option<Option<Install>>> = const { RefCell::new(None) };
+    }
 
     pub fn attach(coordinator: &Arc<AppCoordinator>) {
         let data_dir = coordinator.config().data_dir.clone();
-        *PREFS.lock() = Some(Prefs::open(
-            data_dir.as_ref().map(|dir| dir.join(updates::PREFS_FILE)),
-        ));
-        *ATTACHED.lock() = Some(Attached {
-            coordinator: coordinator.weak(),
-            data_dir,
+        PREFS.with(|prefs| {
+            *prefs.borrow_mut() = Some(Prefs::open(
+                data_dir.as_ref().map(|dir| dir.join(updates::PREFS_FILE)),
+            ))
+        });
+        ATTACHED.with(|attached| {
+            *attached.borrow_mut() = Some(Attached {
+                coordinator: coordinator.weak(),
+                data_dir,
+            })
         });
     }
 
-    fn coordinator() -> Option<Arc<AppCoordinator>> {
-        ATTACHED.lock().as_ref()?.coordinator.upgrade()
+    fn attached_coordinator() -> Weak<AppCoordinator> {
+        ATTACHED.with(|attached| {
+            attached
+                .borrow()
+                .as_ref()
+                .map(|attached| attached.coordinator.clone())
+                .unwrap_or_default()
+        })
     }
 
     fn data_dir() -> Option<PathBuf> {
-        ATTACHED.lock().as_ref()?.data_dir.clone()
+        ATTACHED.with(|attached| attached.borrow().as_ref()?.data_dir.clone())
     }
 
     fn install() -> Option<Install> {
-        INSTALL.lock().get_or_insert_with(read_install).clone()
+        INSTALL.with(|install| {
+            install
+                .borrow_mut()
+                .get_or_insert_with(read_install)
+                .clone()
+        })
     }
 
     fn read_install() -> Option<Install> {
@@ -2380,14 +2397,18 @@ mod platform {
 
     #[cfg(test)]
     pub fn attach_for_test(data_dir: Option<PathBuf>, install: Option<Install>) {
-        *PREFS.lock() = data_dir
-            .as_ref()
-            .map(|dir| Prefs::open(Some(dir.join(updates::PREFS_FILE))));
-        *ATTACHED.lock() = data_dir.map(|data_dir| Attached {
-            coordinator: Weak::new(),
-            data_dir: Some(data_dir),
+        PREFS.with(|prefs| {
+            *prefs.borrow_mut() = data_dir
+                .as_ref()
+                .map(|dir| Prefs::open(Some(dir.join(updates::PREFS_FILE))))
         });
-        *INSTALL.lock() = Some(install);
+        ATTACHED.with(|attached| {
+            *attached.borrow_mut() = data_dir.map(|data_dir| Attached {
+                coordinator: Weak::new(),
+                data_dir: Some(data_dir),
+            })
+        });
+        INSTALL.with(|slot| *slot.borrow_mut() = Some(install));
     }
 
     fn feed() -> updates::Feed {
@@ -2395,7 +2416,7 @@ mod platform {
     }
 
     fn with_prefs<T>(run: impl FnOnce(&mut Prefs) -> T) -> Option<T> {
-        PREFS.lock().as_mut().map(run)
+        PREFS.with(|prefs| prefs.borrow_mut().as_mut().map(run))
     }
 
     fn automatic() -> bool {
@@ -2442,7 +2463,15 @@ mod platform {
         later(after, super::retry_switch);
     }
     pub fn later(after: Duration, job: impl FnOnce() + Send + 'static) {
-        match coordinator() {
+        later_on(&attached_coordinator(), after, job);
+    }
+
+    fn later_on(
+        coordinator: &Weak<AppCoordinator>,
+        after: Duration,
+        job: impl FnOnce() + Send + 'static,
+    ) {
+        match coordinator.upgrade() {
             Some(coordinator) => {
                 coordinator.later_under("updater", crate::counted::token(), after, move |_| job());
             }
@@ -2522,7 +2551,7 @@ mod platform {
                     ready.offer.version,
                     ready.offer.build
                 );
-                if let Some(coordinator) = coordinator() {
+                if let Some(coordinator) = attached_coordinator().upgrade() {
                     coordinator.post_under(crate::counted::token(), |coordinator| {
                         coordinator.request_quit()
                     });
@@ -2592,10 +2621,11 @@ mod platform {
 
         fn begin(&self, fetch_installer: bool, install_after: bool) {
             let backend = self.backend.clone();
+            let coordinator = attached_coordinator();
             let started = self
                 .backend
                 .begin(current_channel(), fetch_installer, move |session| {
-                    later(Duration::ZERO, move || {
+                    later_on(&coordinator, Duration::ZERO, move || {
                         set_default_integer(LAST_CHECK_MS_KEY, now_secs().saturating_mul(1000));
                         deliver(&backend, session, install_after);
                     });
