@@ -339,7 +339,6 @@ pub const DEV_DATA_FOLDER: &str = "Ardia GPUI";
 pub fn mac_data_folder(bundle_id: Option<&str>) -> String {
     let usable = |id: &&str| {
         !id.is_empty()
-            && *id != DEV_BUNDLE_ID
             && !id.starts_with('.')
             && id
                 .bytes()
@@ -347,6 +346,7 @@ pub fn mac_data_folder(bundle_id: Option<&str>) -> String {
     };
     bundle_id
         .filter(usable)
+        .map(|id| if id == DEV_BUNDLE_ID { RELEASE_BUNDLE_ID } else { id })
         .map_or_else(|| DEV_DATA_FOLDER.to_owned(), str::to_owned)
 }
 
@@ -364,16 +364,6 @@ pub fn main_bundle_id() -> Option<String> {
 #[cfg(not(target_os = "macos"))]
 pub fn main_bundle_id() -> Option<String> {
     None
-}
-
-pub fn team_signed() -> bool {
-    static TEAM_SIGNED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *TEAM_SIGNED.get_or_init(|| {
-        matches!(
-            crate::control_peer::resolve_self().signer,
-            crate::control_peer::Signer::Team(_)
-        )
-    })
 }
 
 pub fn default_data_dir(home: Option<&Path>, env: &dyn Fn(&str) -> Option<String>) -> PathBuf {
@@ -687,7 +677,7 @@ impl LaunchConfig {
         options.test_hooks = test_hooks;
         options.program = self.program.clone();
         options.scratch_data_dir = self.scratch;
-        options.mock_keychain = self.scratch || !team_signed();
+        options.mock_keychain = self.scratch;
         options.background = self.background;
         options.allow_audio = self.allow_audio;
         options.allow_occlusion = self.allow_occlusion;
@@ -1007,13 +997,13 @@ mod tests {
             mac_data_folder(Some("com.ardia.browser.carryover")),
             "com.ardia.browser.carryover"
         );
-        assert_eq!(mac_data_folder(Some(DEV_BUNDLE_ID)), DEV_DATA_FOLDER);
+        assert_eq!(mac_data_folder(Some(DEV_BUNDLE_ID)), RELEASE_BUNDLE_ID);
         assert_eq!(mac_data_folder(None), DEV_DATA_FOLDER);
         assert_eq!(mac_data_folder(Some("")), DEV_DATA_FOLDER);
         assert_eq!(mac_data_folder(Some("../escape")), DEV_DATA_FOLDER);
         assert_eq!(mac_data_folder(Some("a/b")), DEV_DATA_FOLDER);
         let options = config.launch_options();
-        assert_eq!(options.mock_keychain, !team_signed());
+        assert!(!options.mock_keychain);
         assert!(
             options
                 .to_args()
