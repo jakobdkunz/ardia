@@ -24,6 +24,10 @@ run() {
 }
 
 channel="$(channel_of "$version")"
+windows_feed_field() {
+  python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$1" "$2" 2>/dev/null
+}
+windows_feed_build=""
 dmg="$dist/Ardia-$version.dmg"
 zip="$dist/Ardia-$version.zip"
 feed="$dist/appcast.xml"
@@ -109,6 +113,14 @@ if [ -d "$windows" ]; then
     || die "the Windows files in $windows don't match their .sha256 files"
   for file in "${windows_assets[@]}"; do assets+=("$windows/$file" "$windows/$file.sha256"); done
   echo "PASS  the Windows installers and their engine's source join the release"
+  if [ -f "$windows/windows-update.json" ] && [ -f "$windows/windows-update.json.sig" ]; then
+    windows_feed_build="$(windows_feed_field "$windows/windows-update.json" build)" || die "$windows/windows-update.json doesn't read"
+    [ "$(windows_feed_field "$windows/windows-update.json" version)" = "$version" ] || die "$windows/windows-update.json isn't $version's"
+    [ "$(wc -c < "$windows/windows-update.json.sig" | tr -d ' ')" = 64 ] || die "$windows/windows-update.json.sig isn't a 64-byte signature"
+    echo "PASS  the signed Windows update feed (build $windows_feed_build) is ready"
+  else
+    echo "note: no signed windows-update.json in $windows: installed Windows apps won't update themselves to $version"
+  fi
 else
   echo "note: no $windows: the release ships without the Windows installers"
 fi
@@ -152,6 +164,34 @@ if [ "$channel" = stable ]; then
   echo "PASS  $version is above the latest stable release ($latest_version)"
 fi
 
+windows_nightly_feed=()
+if [ -n "$windows_feed_build" ]; then
+  for name in windows-update-stable.json windows-update-nightly.json; do
+    cp "$windows/windows-update.json" "$work/$name"
+    cp "$windows/windows-update.json.sig" "$work/$name.sig"
+  done
+  live_windows="$work/live-windows"
+  mkdir -p "$live_windows"
+  live_windows_build=0
+  if gh release download "$stable_tag" -R "$REPO" -p windows-update-nightly.json -p windows-update-nightly.json.sig -D "$live_windows" --clobber 2>/dev/null \
+    && [ -f "$live_windows/windows-update-nightly.json.sig" ]; then
+    live_windows_build="$(windows_feed_field "$live_windows/windows-update-nightly.json" build || echo 0)"
+  fi
+  if [ "$channel" = stable ]; then
+    assets+=("$work/windows-update-stable.json" "$work/windows-update-stable.json.sig")
+    if [ "$live_windows_build" -gt "$windows_feed_build" ]; then
+      cp "$live_windows/windows-update-nightly.json" "$live_windows/windows-update-nightly.json.sig" "$work/"
+      echo "note: the live Windows nightly feed (build $live_windows_build) is newer than $version (build $windows_feed_build), so it carries over"
+    fi
+    assets+=("$work/windows-update-nightly.json" "$work/windows-update-nightly.json.sig")
+    echo "PASS  the Windows stable and nightly feeds join the release"
+  elif [ "$live_windows_build" -ge "$windows_feed_build" ]; then
+    echo "note: the live Windows nightly feed (build $live_windows_build) is at or past $version (build $windows_feed_build), so it stays"
+  else
+    windows_nightly_feed=("$work/windows-update-nightly.json" "$work/windows-update-nightly.json.sig")
+  fi
+fi
+
 if [ "$channel" = nightly ]; then
   release_flags=(--prerelease --latest=false)
 else
@@ -168,6 +208,9 @@ if [ "$channel" = nightly ]; then
   run gh release upload nightly -R "$REPO" --clobber "$work/Ardia-Nightly.dmg"
   run gh release edit nightly -R "$REPO" --notes "$nightly_notes"
   run gh release upload "$stable_tag" -R "$REPO" --clobber "$merged"
+  if [ ${#windows_nightly_feed[@]} -gt 0 ]; then
+    run gh release upload "$stable_tag" -R "$REPO" --clobber "${windows_nightly_feed[@]}"
+  fi
 fi
 
 tap() { [ "${PUBLISH_TAP:-1}" = 0 ] && { echo "note: the Homebrew tap is left alone (PUBLISH_TAP=0): run update-tap.sh $version"; return 0; }; "$here/update-tap.sh" "$@"; }

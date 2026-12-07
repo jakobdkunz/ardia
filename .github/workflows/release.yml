@@ -674,8 +674,66 @@ jobs:
     with:
       version: ${{ inputs.version }}
 
+  windows-sign:
+    needs: [windows]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: windows-release-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/windows
+      - name: The update verifier installed Windows apps check the feed with
+        working-directory: packages/core-rs
+        run: |
+          set -euo pipefail
+          command -v rustup >/dev/null || { curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; export PATH="$HOME/.cargo/bin:$PATH"; }
+          rustup show active-toolchain >/dev/null 2>&1 || rustup toolchain install
+          cargo build --locked --release -p ardia-update-verify
+      - name: Sign the Windows update feed
+        env:
+          WINDOWS_UPDATE_ED_PRIVATE_KEY: ${{ secrets.LINUX_UPDATE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WINDOWS_UPDATE_ED_PRIVATE_KEY" ]; then
+            echo "::error::no LINUX_UPDATE_ED_PRIVATE_KEY secret (the Windows and Linux feeds share one key), so v$VERSION can't carry a signed Windows update feed"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/windows-update-key.pem"
+          install -m 600 /dev/null "$key"
+          printf '%s\n' "$WINDOWS_UPDATE_ED_PRIVATE_KEY" > "$key"
+          windows="$RUNNER_TEMP/windows"
+          (cd "$windows" && sha256sum -c --quiet "Ardia-$VERSION-windows-x64-setup.exe.sha256" "Ardia-$VERSION-windows-arm64-setup.exe.sha256")
+          node scripts/windows/sign-update.mjs --release-dir "$windows" --version "$VERSION" --key "$key" \
+            --verify-bin "$GITHUB_WORKSPACE/packages/core-rs/target/release/ardia-update-verify"
+          mkdir -p "$RUNNER_TEMP/windows-update"
+          mv "$windows/windows-update.json" "$windows/windows-update.json.sig" "$RUNNER_TEMP/windows-update/"
+          {
+            echo "- Windows: update feed signed"
+            sed 's/^/    /' "$RUNNER_TEMP/windows-update/windows-update.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        name: Remove the key
+        run: rm -f "$RUNNER_TEMP/windows-update-key.pem"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-update
+          path: |
+            ${{ runner.temp }}/windows-update/windows-update.json
+            ${{ runner.temp }}/windows-update/windows-update.json.sig
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
-    needs: [preflight, checks, checks-macos, sign, gpui-smoke, gpui-update-smoke, linux, linux-sign, linux-rpm-sign, windows]
+    needs: [preflight, checks, checks-macos, sign, gpui-smoke, gpui-update-smoke, linux, linux-sign, linux-rpm-sign, windows, windows-sign]
     if: ${{ !cancelled() && needs.checks.result == 'success' && needs.checks-macos.result == 'success' && needs.sign.result == 'success' && needs.gpui-smoke.result == 'success' && needs.gpui-update-smoke.result == 'success' }}
     runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 30
@@ -767,6 +825,18 @@ jobs:
           pattern: windows-release-*
           merge-multiple: true
           path: dist/${{ inputs.version }}/windows
+      - if: needs.windows.result == 'success' && needs.windows-sign.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: windows-update
+          path: dist/${{ inputs.version }}/windows
+      - name: Windows update feed
+        if: needs.windows.result == 'success' && needs.windows-sign.result != 'success'
+        env:
+          SIGN_RESULT: ${{ needs.windows-sign.result }}
+        run: |
+          echo "::warning::the windows-sign job ended $SIGN_RESULT, so v$VERSION ships without a signed windows-update.json and installed Windows apps keep offering the build before it: sign it with scripts/windows/sign-update.mjs --release-dir and upload it as the release skill's guide says"
+          echo "- Windows: no update feed (the windows-sign job ended $SIGN_RESULT)" >> "$GITHUB_STEP_SUMMARY"
       - name: Windows assets
         env:
           WINDOWS_REQUESTED: ${{ inputs.windows }}

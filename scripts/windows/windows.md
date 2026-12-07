@@ -25,9 +25,23 @@ its packaging, installer, `windows-alpha` feed and `windows.yml`; the last tree 
 Windows engine still builds (x64 on CI's engine workflows, ARM64 on `mini`, `spec/engine/build-windows.md`) from
 `scripts/windows/engine/`, and its native layer, the WebUI host included, stays until the GPUI port decides what it
 keeps. `scripts/windows/engine/inputs` contains the icon and `EngineApi.h` used by the Windows build and engine key.
-`ardia-sync-vectors` keeps the legacy Windows wordlist as a test fixture. `scripts/windows/sign-update.mjs` and
-`scripts/windows/windows-update.pem` stay for the update core's tests (`rust.yml`). The Release workflow has no Windows
-job until then.
+`ardia-sync-vectors` keeps the legacy Windows wordlist as a test fixture.
+
+## Updates (GPUI)
+
+An installed GPUI build (`unins000.exe` beside `Ardia.exe`, and an `Ardia.build.json` naming this CPU's `gpui` shell)
+updates itself (`crates/ardia-app/src/windows_updates.rs`, wired into `updater.rs` as the Windows platform); a folder
+build or a scratch data folder shows "Updates aren't set up for this build". It checks on the GPUI app's own cadence
+(`update_cadence.rs`) and on Check Now, Update or a channel switch: it reads `windows-update-stable.json` or
+`windows-update-nightly.json` and its 64-byte `.sig` from `releases/latest/download/`, `ardia-update-core` verifies them
+against the pinned key (`WINDOWS_UPDATE_PUBLIC_KEY`, the same key as `windows-update.pem`), and a newer build for this
+CPU is downloaded (with automatic updates on, or when asked) into `<data dir>\Updates\Ardia-Setup-<build>.exe`, capped
+at the signed size and kept only when its size and SHA-256 match. The Update button then runs it, hashed again first,
+as `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /relaunch=1`, and Ardia quits; `Ardia.iss` waits for it to exit and starts
+it again. The automatic toggle, the channel and the check times live in `<data dir>\update-settings.json`. Builds
+before this one have no updater, so they need one manual install. The Release workflow's `windows-sign` job signs the
+feed and `publish.sh` uploads it (the release skill, step 5e). Watch `windows_update_checks`, `_check_failures`,
+`_downloads`, `_download_failures`, `_installs` and `_install_failures`.
 
 ## The engine in the app
 

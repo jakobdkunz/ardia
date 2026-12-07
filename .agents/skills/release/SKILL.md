@@ -560,10 +560,29 @@ run `scripts/linux/release.sh <version>` and the `gh release upload` line it pri
 `scripts/linux/arch/publish-aur.sh <version> --package <tarball>`. `--engine nearest` or
 `--allow-dirty` make test builds, never releases (`scripts/linux/linux-ci.md` › Linux releases).
 
-### 5e. Windows installers
+### 5e. Windows installers and update feed
 
-None until Windows runs on the GPUI app (#5416): the Release workflow has no Windows job, and installed Windows apps
-stay on the last `windows-alpha` build. Say so in the report.
+Dispatched with `windows=true`, the Release workflow's `windows` job builds both installers and `windows-sign` writes
+and signs `windows-update.json` (version, build from `Ardia.build.json`, and per CPU the installer's release URL,
+SHA-256 and size) with the `LINUX_UPDATE_ED_PRIVATE_KEY` secret (the Windows and Linux feeds share one pinned key,
+`scripts/windows/windows-update.pem`), checked against both installers with `ardia-update-verify`. `publish.sh` puts it
+on the latest stable release, where installed GPUI Windows apps read it
+(`releases/latest/download/windows-update-<channel>.json` and its `.sig`, `crates/ardia-app/src/windows_updates.rs`):
+a stable attaches it as `windows-update-stable.json` and `windows-update-nightly.json` (keeping the live nightly feed
+instead when its build is newer), a nightly uploads it over `windows-update-nightly.json` unless the live one's build
+is already at or past it. Report whether both feeds moved.
+
+When `windows-sign` failed, the release ships without the feed and installed apps keep offering the build before it.
+Sign it by hand from the run's `windows-release-*` artifacts and upload it:
+
+```bash
+gh run download <run id> -R ardia-browser/ardia -p 'windows-release-*' -D /tmp/win --merge-multiple
+node scripts/windows/sign-update.mjs --release-dir /tmp/win --version <version> --key <pem> --verify-bin packages/core-rs/target/release/ardia-update-verify
+cp /tmp/win/windows-update.json /tmp/win/windows-update-nightly.json && cp /tmp/win/windows-update.json.sig /tmp/win/windows-update-nightly.json.sig
+gh release upload "$(gh release view -R ardia-browser/ardia --json tagName -q .tagName)" -R ardia-browser/ardia --clobber /tmp/win/windows-update-nightly.json /tmp/win/windows-update-nightly.json.sig
+```
+
+For a stable, upload the same pair under `windows-update-stable.json` too.
 
 ## 6. Deploy the site
 

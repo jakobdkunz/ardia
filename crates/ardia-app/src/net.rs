@@ -7,6 +7,7 @@ use futures::FutureExt as _;
 use http_client::{AsyncBody, HttpClient, Method, Request};
 
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const STREAM_CHUNK_BYTES: usize = 64 * 1024;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reply {
@@ -49,6 +50,19 @@ pub trait Transport: Send + Sync {
         headers: &[(&str, String)],
         body: Option<Vec<u8>>,
     ) -> Result<Reply, NetError>;
+
+    fn fetch_into(
+        &self,
+        url: &str,
+        _deadline: Duration,
+        sink: &mut dyn FnMut(&[u8]) -> std::io::Result<()>,
+    ) -> Result<u16, NetError> {
+        let reply = self.send("GET", url, &[], None)?;
+        if reply.ok() {
+            sink(&reply.body).map_err(|e| NetError::Unreachable(e.to_string()))?;
+        }
+        Ok(reply.status)
+    }
 }
 
 pub struct HttpTransport {
@@ -78,6 +92,17 @@ impl Transport for SharedTransport {
         shared()
             .ok_or_else(|| NetError::Unreachable("no HTTP client".to_owned()))?
             .send(method, url, headers, body)
+    }
+
+    fn fetch_into(
+        &self,
+        url: &str,
+        deadline: Duration,
+        sink: &mut dyn FnMut(&[u8]) -> std::io::Result<()>,
+    ) -> Result<u16, NetError> {
+        shared()
+            .ok_or_else(|| NetError::Unreachable("no HTTP client".to_owned()))?
+            .fetch_into(url, deadline, sink)
     }
 }
 
@@ -143,6 +168,50 @@ impl Transport for HttpTransport {
         futures::executor::block_on(async move {
             futures::select! {
                 reply = work.fuse() => reply,
+                _ = deadline.fuse() => Err(NetError::TimedOut),
+            }
+        })
+    }
+
+    fn fetch_into(
+        &self,
+        url: &str,
+        deadline: Duration,
+        sink: &mut dyn FnMut(&[u8]) -> std::io::Result<()>,
+    ) -> Result<u16, NetError> {
+        ardia_profile::strict::blocking(ardia_profile::strict::Blocking::Network);
+        let request = Request::builder()
+            .method(Method::GET)
+            .uri(url)
+            .body(AsyncBody::empty())
+            .map_err(|e| NetError::Unreachable(e.to_string()))?;
+        let client = Arc::clone(&self.client);
+        let work = async move {
+            let response = client
+                .send(request)
+                .await
+                .map_err(|e| NetError::Unreachable(e.to_string()))?;
+            let status = response.status().as_u16();
+            if !(200..300).contains(&status) {
+                return Ok(status);
+            }
+            let mut stream = response.into_body();
+            let mut chunk = vec![0u8; STREAM_CHUNK_BYTES];
+            loop {
+                let read = stream
+                    .read(&mut chunk)
+                    .await
+                    .map_err(|e| NetError::Unreachable(e.to_string()))?;
+                if read == 0 {
+                    return Ok(status);
+                }
+                sink(&chunk[..read]).map_err(|e| NetError::Unreachable(e.to_string()))?;
+            }
+        };
+        let deadline = timer(deadline);
+        futures::executor::block_on(async move {
+            futures::select! {
+                status = work.fuse() => status,
                 _ = deadline.fuse() => Err(NetError::TimedOut),
             }
         })
