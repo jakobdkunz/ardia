@@ -28,16 +28,34 @@ Also: the Downloads button shows an Arc-style spinning progress badge while some
 The fork opens the same data folder as the installed Ardia (`~/Library/Application Support/com.ardia.browser`): tabs, spaces, history, cookies, passwords, extensions and their settings. It also uses the real `Ardia Safe Storage` keychain item instead of the mock key upstream gives unsigned builds, so saved logins stay readable (`crates/ardia-app/src/cli.rs`: `mac_data_folder` and `mock_keychain`).
 
 - Only one of the two runs at a time. If Ardia is already open, launching the fork just brings Ardia forward, and the reverse is also true.
-- The first launch of each new build asks for keychain access to "Ardia Safe Storage". Choose **Always Allow**. If Ardia instead says it can't read its Safe Storage key, quit without choosing "start over".
+- The first launch after switching to the fork asks for keychain access to "Ardia Safe Storage". Choose **Always Allow**. Every release is signed with the same certificate, so later updates keep that permission. If Ardia instead says it can't read its Safe Storage key, quit without choosing "start over".
 - The fork usually runs newer code than the released Ardia, so switching back and forth can leave the older app reading data that newer code wrote. Treat the fork as a replacement, and keep official Ardia only as a fallback.
 
-## Updating from upstream
+## Updates
+
+**Custom build** (`.github/workflows/custom-build.yml`) keeps the fork current on its own:
+
+- Every day it runs `scripts/custom/update.sh`, which rebases `main` onto the newest upstream commit whose prebuilt macOS engine is published. That can be a few commits behind upstream's tip when Ardia has just changed the engine. If the rebase moved `main`, it pushes and builds. A rebase conflict fails the run, and GitHub emails you.
+- A push to `main` builds too, and so does running the workflow by hand.
+- Each build is published as a GitHub release (`build-<UTC timestamp>`) with `Ardia-<build>.zip` and `appcast.xml`. The 10 newest are kept.
+- The app checks `releases/latest/download/appcast.xml` every 8 hours with Sparkle, Ardia's built-in updater, and installs updates on its own.
+
+`scripts/custom/package.sh` adds Sparkle and the feed to the built app, signs it, and writes the appcast. Its inputs live in the repository's Actions secrets:
+
+| Secret | What it is |
+| --- | --- |
+| `CODESIGN_P12_BASE64`, `CODESIGN_P12_PASSWORD` | The self-signed "Ardia Custom Signing" certificate. A stable signature keeps the keychain and privacy permissions across updates. |
+| `SPARKLE_ED_PRIVATE_KEY` | Signs each update. Its public half is `scripts/custom/sparkle-public-key`. |
+
+Copies of both are in `~/.config/ardia-custom` on the Mac mini. Losing them means the next build can't update the installed app, and you would have to install it by hand once.
+
+The workflow also turns off any upstream workflow that a rebase brings in, because those need runners this fork doesn't have.
+
+To update by hand instead:
 
 ```sh
 scripts/custom/update.sh
 git push --force-with-lease origin main
 ```
 
-The script rebases onto the newest upstream commit whose prebuilt macOS engine is published, which can be a few commits behind upstream's tip when Ardia has just changed the engine and hasn't published it yet.
-
-Pushing to `main` runs **Custom build** (`.github/workflows/custom-build.yml`), which uploads `Ardia.zip` as an artifact. The app is named "Ardia Dev".
+The app is named "Ardia Dev".
