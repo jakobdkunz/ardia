@@ -1319,7 +1319,7 @@ fn actions(c: &Chrome, tab: &Tab) -> Vec<AnyElement> {
             vec![msg],
         ));
     }
-    if !c.is_active(&tab.id) && !pinned {
+    if !simple && !c.is_active(&tab.id) && !pinned {
         out.push(action_tile(
             c,
             "split",
