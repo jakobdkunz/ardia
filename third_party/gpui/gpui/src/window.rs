@@ -358,6 +358,18 @@ slotmap::new_key_type! {
 }
 
 thread_local! {
+    static MOUSE_DOWN_SERIAL: Cell<u64> = const { Cell::new(0) };
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PressMark {
+    pub serial: u64,
+    pub clicks: usize,
+    pub target: &'static str,
+}
+
+thread_local! {
     /// Fallback arena used when no app-specific arena is active.
     /// In production, each window draw sets CURRENT_ELEMENT_ARENA to the app's arena.
     pub(crate) static ELEMENT_ARENA: RefCell<Arena> = RefCell::new(Arena::new(1024 * 1024));
@@ -1652,7 +1664,7 @@ pub struct Window {
     pub(crate) mouse_position: Point<Pixels>,
     pub(crate) mouse_hit_test: HitTest,
     pointer_exited: bool,
-    mouse_down_serial: u64,
+    press_mark: Option<PressMark>,
     pointer_exits: u64,
     last_drag_move: Option<(Point<Pixels>, MouseButton, Modifiers)>,
     modifiers: Modifiers,
@@ -2984,7 +2996,7 @@ impl Window {
             mouse_position,
             mouse_hit_test: HitTest::default(),
             pointer_exited: false,
-            mouse_down_serial: 0,
+            press_mark: None,
             pointer_exits: 0,
             last_drag_move: None,
             modifiers,
@@ -4650,7 +4662,17 @@ impl Window {
 
     #[allow(missing_docs)]
     pub fn mouse_down_serial(&self) -> u64 {
-        self.mouse_down_serial
+        MOUSE_DOWN_SERIAL.with(Cell::get)
+    }
+
+    #[allow(missing_docs)]
+    pub fn mark_press(&mut self, target: &'static str, clicks: usize) -> Option<PressMark> {
+        let mark = PressMark {
+            serial: self.mouse_down_serial(),
+            clicks,
+            target,
+        };
+        self.press_mark.replace(mark)
     }
 
     /// Returns true if the last input event was keyboard-based (key press, tab navigation, etc.)
@@ -8458,7 +8480,7 @@ impl Window {
     #[profiling::function]
     pub fn dispatch_event(&mut self, event: PlatformInput, cx: &mut App) -> DispatchEventResult {
         if matches!(event, PlatformInput::MouseDown(_)) {
-            self.mouse_down_serial = self.mouse_down_serial.wrapping_add(1);
+            MOUSE_DOWN_SERIAL.with(|serial| serial.set(serial.get().wrapping_add(1)));
         }
         if let Some(result) = crate::fast::beyond_window::outside_press::dispatch(self, &event, cx)
         {

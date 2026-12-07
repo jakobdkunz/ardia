@@ -166,11 +166,7 @@ pub fn hand_window_drag_to_system(window: &gpui::Window, start: impl FnOnce(&gpu
     start(window);
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TitlebarPress {
-    pub serial: u64,
-    pub clicks: usize,
-}
+pub const EMPTY_BAR: &str = "empty-bar";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TitlebarGesture {
@@ -179,14 +175,14 @@ pub enum TitlebarGesture {
     Rest,
 }
 
-thread_local! {
-    static TITLEBAR_PRESSES: std::cell::RefCell<std::collections::HashMap<gpui::WindowId, TitlebarPress>> =
-        std::cell::RefCell::default();
-}
-
-pub fn titlebar_gesture(previous: Option<TitlebarPress>, press: TitlebarPress) -> TitlebarGesture {
+pub fn titlebar_gesture(
+    previous: Option<gpui::PressMark>,
+    press: gpui::PressMark,
+) -> TitlebarGesture {
     let continues = previous.is_some_and(|previous| {
-        previous.serial.wrapping_add(1) == press.serial && previous.clicks + 1 == press.clicks
+        previous.target == press.target
+            && previous.serial.wrapping_add(1) == press.serial
+            && previous.clicks + 1 == press.clicks
     });
     match (continues, press.clicks) {
         (true, 2) => TitlebarGesture::Zoom,
@@ -195,21 +191,22 @@ pub fn titlebar_gesture(previous: Option<TitlebarPress>, press: TitlebarPress) -
     }
 }
 
-pub fn note_titlebar_press(event: &gpui::MouseDownEvent, window: &gpui::Window) -> TitlebarGesture {
-    let press = TitlebarPress {
+pub fn note_titlebar_press(
+    target: &'static str,
+    event: &gpui::MouseDownEvent,
+    window: &mut gpui::Window,
+) -> TitlebarGesture {
+    let previous = window.mark_press(target, event.click_count);
+    let press = gpui::PressMark {
         serial: window.mouse_down_serial(),
         clicks: event.click_count,
+        target,
     };
-    let previous = TITLEBAR_PRESSES.with(|presses| {
-        presses
-            .borrow_mut()
-            .insert(window.window_handle().window_id(), press)
-    });
     titlebar_gesture(previous, press)
 }
 
 pub fn titlebar_press(event: &gpui::MouseDownEvent, window: &mut gpui::Window) {
-    match note_titlebar_press(event, window) {
+    match note_titlebar_press(EMPTY_BAR, event, window) {
         TitlebarGesture::Zoom => window.titlebar_double_click(),
         TitlebarGesture::Drag => move_window_natively(window),
         TitlebarGesture::Rest => {}

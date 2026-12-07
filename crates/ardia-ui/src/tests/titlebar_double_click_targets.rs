@@ -2,8 +2,8 @@ use ardia_state::settings::SettingsPatch;
 use ardia_state::{Action, PageUpdate};
 use gpui::accesskit::Action as A11yAction;
 use gpui::{
-    Bounds, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, TestAppContext,
-    VisualTestContext, point, px,
+    Bounds, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, PressMark,
+    TestAppContext, VisualTestContext, point, px, size,
 };
 
 use super::support::{Browser, CLICK_REACH};
@@ -11,12 +11,27 @@ use crate::host_data::ExtensionItem;
 
 const EXTENSIONS: [&str; 3] = ["Alpha", "Bravo", "Charlie"];
 const EDGE: f32 = 1.0;
+const TOOLBAR_CONTROLS: &[&str] = &[
+    "Hide Tabs",
+    "Go Back",
+    "Go Forward",
+    "Refresh",
+    "Edit Address",
+    "Bookmark This Page",
+    "Open Split View",
+    "Site Controls",
+    "Alpha",
+    "Bravo",
+    "Charlie",
+];
 
 struct Layout {
     name: &'static str,
     settings: &'static [(&'static str, &'static str)],
     compact: bool,
     bars: &'static [&'static str],
+    controls: &'static [&'static str],
+    unlabelled: &'static [&'static str],
     page_below: &'static str,
 }
 
@@ -25,14 +40,18 @@ const LAYOUTS: &[Layout] = &[
         name: "toolbar",
         settings: &[],
         compact: false,
-        bars: &["toolbar", "sidebar-header"],
+        bars: &["toolbar"],
+        controls: TOOLBAR_CONTROLS,
+        unlabelled: &[],
         page_below: "toolbar",
     },
     Layout {
         name: "compact toolbar",
         settings: &[],
         compact: true,
-        bars: &["toolbar", "sidebar-header"],
+        bars: &["toolbar"],
+        controls: TOOLBAR_CONTROLS,
+        unlabelled: &[],
         page_below: "toolbar",
     },
     Layout {
@@ -40,6 +59,17 @@ const LAYOUTS: &[Layout] = &[
         settings: &[("addressBar", "sidebar")],
         compact: false,
         bars: &["sidebar-header", "arc-address", "sidebar-field-extensions"],
+        controls: &[
+            "Hide Tabs",
+            "Go Back",
+            "Go Forward",
+            "Site Controls",
+            "Bookmark This Page",
+            "Alpha",
+            "Bravo",
+            "Charlie",
+        ],
+        unlabelled: &[],
         page_below: "content-card",
     },
     Layout {
@@ -47,6 +77,19 @@ const LAYOUTS: &[Layout] = &[
         settings: &[("tabLayout", "top")],
         compact: false,
         bars: &["tab-strip", "toolbar"],
+        controls: &[
+            "Go Back",
+            "Go Forward",
+            "Refresh",
+            "Edit Address",
+            "Bookmark This Page",
+            "Open Split View",
+            "Site Controls",
+            "Alpha",
+            "Bravo",
+            "Charlie",
+        ],
+        unlabelled: &["downloads-button"],
         page_below: "toolbar",
     },
 ];
@@ -70,7 +113,31 @@ fn extension(index: usize) -> ExtensionItem {
     }
 }
 
-fn open(cx: &mut TestAppContext, layout: &Layout) -> Browser {
+fn finished_download() -> Action {
+    Action::UpsertDownload {
+        download: Box::new(ardia_state::downloads::Download {
+            id: ardia_state::DownloadId::new("report-1"),
+            url: "https://files.example/report.pdf".into(),
+            filename: "report.pdf".into(),
+            path: "/tmp/report.pdf".into(),
+            state: ardia_state::downloads::DownloadState::Finished,
+            paused: false,
+            dangerous: None,
+            received: 25.0,
+            total: 25.0,
+            speed: 0.0,
+            mime_type: "application/pdf".into(),
+            profile: None,
+            off_the_record: None,
+            staging: None,
+            start_time: None,
+            file: None,
+            extra: Default::default(),
+        }),
+    }
+}
+
+fn open_with_history(cx: &mut TestAppContext, layout: &Layout, history: bool) -> Browser {
     let browser = Browser::open_with(cx, |host| {
         host.set_extensions((0..EXTENSIONS.len()).map(extension).collect());
     });
@@ -87,20 +154,25 @@ fn open(cx: &mut TestAppContext, layout: &Layout) -> Browser {
             from_sync: false,
         },
     );
+    browser.act(cx, finished_download());
     let tab = browser.new_tab(cx, "https://example.com/article");
     browser.act(
         cx,
         Action::UpdatePage {
             tab,
             update: PageUpdate {
-                can_go_back: Some(true),
-                can_go_forward: Some(true),
+                can_go_back: Some(history),
+                can_go_forward: Some(history),
                 ..PageUpdate::default()
             },
         },
     );
     browser.redraw(cx);
     browser
+}
+
+fn open(cx: &mut TestAppContext, layout: &Layout) -> Browser {
+    open_with_history(cx, layout, true)
 }
 
 fn bar(
@@ -112,6 +184,19 @@ fn bar(
     browser
         .bounds(cx, selector)
         .unwrap_or_else(|| panic!("{}: {selector} is on screen", layout.name))
+}
+
+fn top_bar_area(browser: &Browser, cx: &mut TestAppContext, layout: &Layout) -> Bounds<Pixels> {
+    let bottom = layout
+        .bars
+        .iter()
+        .map(|selector| bar(browser, cx, layout, selector).bottom())
+        .fold(px(0.0), |lowest, bottom| lowest.max(bottom));
+    let width = browser
+        .handle
+        .update(cx, |_, window, _| window.viewport_size().width)
+        .expect("the window is open");
+    Bounds::new(point(px(0.0), px(0.0)), size(width, bottom))
 }
 
 fn pressable_inside(
@@ -153,27 +238,34 @@ fn pressable_inside(
         .collect()
 }
 
+fn press(browser: &Browser, cx: &mut TestAppContext, at: Point<Pixels>, click_count: usize) {
+    let mut visual = VisualTestContext::from_window(browser.handle.into(), cx);
+    visual.simulate_event(MouseDownEvent {
+        button: MouseButton::Left,
+        position: at,
+        modifiers: Modifiers::none(),
+        click_count,
+        first_mouse: false,
+    });
+    visual.simulate_event(MouseUpEvent {
+        button: MouseButton::Left,
+        position: at,
+        modifiers: Modifiers::none(),
+        click_count,
+    });
+    visual.run_until_parked();
+}
+
+fn zooms(browser: &Browser, cx: &mut TestAppContext) -> usize {
+    VisualTestContext::from_window(browser.handle.into(), cx).titlebar_double_clicks()
+}
+
 fn double_click_zooms(browser: &Browser, cx: &mut TestAppContext, at: Point<Pixels>) -> usize {
     cx.executor().advance_clock(CLICK_REACH);
-    let mut visual = VisualTestContext::from_window(browser.handle.into(), cx);
-    let before = visual.titlebar_double_clicks();
-    for click_count in [1, 2] {
-        visual.simulate_event(MouseDownEvent {
-            button: MouseButton::Left,
-            position: at,
-            modifiers: Modifiers::none(),
-            click_count,
-            first_mouse: false,
-        });
-        visual.simulate_event(MouseUpEvent {
-            button: MouseButton::Left,
-            position: at,
-            modifiers: Modifiers::none(),
-            click_count,
-        });
-        visual.run_until_parked();
-    }
-    visual.titlebar_double_clicks() - before
+    let before = zooms(browser, cx);
+    press(browser, cx, at, 1);
+    press(browser, cx, at, 2);
+    zooms(browser, cx) - before
 }
 
 fn probes(target: &Target) -> [(&'static str, Point<Pixels>); 2] {
@@ -187,35 +279,44 @@ fn probes(target: &Target) -> [(&'static str, Point<Pixels>); 2] {
     ]
 }
 
+fn empty_band(browser: &Browser, cx: &mut TestAppContext, layout: &Layout) -> Point<Pixels> {
+    let toolbar = bar(browser, cx, layout, "toolbar");
+    let field = bar(browser, cx, layout, "url-field");
+    assert!(
+        field.origin.y > toolbar.origin.y + px(EDGE),
+        "{}: the band above the address field is empty toolbar",
+        layout.name
+    );
+    point(field.center().x, toolbar.origin.y + px(EDGE))
+}
+
 #[gpui::test]
 fn double_clicking_any_top_bar_control_high_or_centred_never_zooms(cx: &mut TestAppContext) {
+    let menu = (!ardia_state::shortcuts::Platform::current().is_mac()).then_some("Menu");
     for layout in LAYOUTS {
         let browser = open(cx, layout);
-        let mut targets = Vec::new();
-        assert!(
-            browser.bounds(cx, layout.bars[0]).is_some(),
-            "{}: {} is on screen",
-            layout.name,
-            layout.bars[0]
-        );
-        for selector in layout.bars {
-            if let Some(area) = browser.bounds(cx, selector) {
-                targets.extend(pressable_inside(&browser, cx, area));
-            }
+        let area = top_bar_area(&browser, cx, layout);
+        let mut targets = pressable_inside(&browser, cx, area);
+        for selector in layout.unlabelled {
+            let bounds = bar(&browser, cx, layout, selector);
+            assert!(
+                area.contains(&bounds.center()),
+                "{}: {selector} sits in the top bar",
+                layout.name
+            );
+            targets.push(Target {
+                label: (*selector).to_owned(),
+                bounds,
+            });
         }
         let labels: Vec<&str> = targets.iter().map(|t| t.label.as_str()).collect();
-        for expected in EXTENSIONS {
+        for expected in layout.controls.iter().copied().chain(menu) {
             assert!(
-                labels.contains(&expected),
-                "{}: extension {expected} is swept, found {labels:?}",
+                labels.iter().any(|label| label.starts_with(expected)),
+                "{}: {expected:?} is swept, found {labels:?}",
                 layout.name
             );
         }
-        assert!(
-            targets.len() > EXTENSIONS.len() + 2,
-            "{}: the sweep reaches the bar's controls, found {labels:?}",
-            layout.name
-        );
         for target in &targets {
             for (spot, at) in probes(target) {
                 let fresh = open(cx, layout);
@@ -268,16 +369,7 @@ fn double_clicking_the_empty_top_bar_band_still_zooms_once(cx: &mut TestAppConte
         .filter(|layout| layout.page_below == "toolbar")
     {
         let browser = open(cx, layout);
-        let toolbar = bar(&browser, cx, layout, "toolbar");
-        let field = browser
-            .bounds(cx, "url-field")
-            .unwrap_or_else(|| panic!("{}: url-field is on screen", layout.name));
-        assert!(
-            field.origin.y > toolbar.origin.y + px(EDGE),
-            "{}: the band above the address field is empty toolbar",
-            layout.name
-        );
-        let at = point(field.center().x, toolbar.origin.y + px(EDGE));
+        let at = empty_band(&browser, cx, layout);
         assert_eq!(
             double_click_zooms(&browser, cx, at),
             1,
@@ -287,10 +379,69 @@ fn double_clicking_the_empty_top_bar_band_still_zooms_once(cx: &mut TestAppConte
     }
 }
 
+#[gpui::test]
+fn a_press_in_another_window_between_two_band_clicks_never_zooms(cx: &mut TestAppContext) {
+    let layout = &LAYOUTS[0];
+    let first = open(cx, layout);
+    let second = open(cx, layout);
+    let band = empty_band(&first, cx, layout);
+    let elsewhere = bar(&second, cx, layout, "content-card").center();
+    cx.executor().advance_clock(CLICK_REACH);
+    let before = zooms(&first, cx);
+    press(&first, cx, band, 1);
+    press(&second, cx, elsewhere, 1);
+    press(&first, cx, band, 2);
+    assert_eq!(
+        zooms(&first, cx) - before,
+        0,
+        "a click in another window splits the pair even when the platform counts across windows"
+    );
+}
+
+#[gpui::test]
+fn a_disabled_nav_button_never_pairs_with_the_band_beside_it(cx: &mut TestAppContext) {
+    let layout = &LAYOUTS[0];
+    let browser = open_with_history(cx, layout, false);
+    let back = bar(&browser, cx, layout, "toolbar-back");
+    let toolbar = bar(&browser, cx, layout, "toolbar");
+    assert!(
+        back.origin.y > toolbar.origin.y + px(EDGE),
+        "there is empty band above Back"
+    );
+    let above = point(back.center().x, toolbar.origin.y + px(EDGE));
+    cx.executor().advance_clock(CLICK_REACH);
+    let before = zooms(&browser, cx);
+    press(&browser, cx, back.center(), 1);
+    press(&browser, cx, above, 2);
+    assert_eq!(
+        zooms(&browser, cx) - before,
+        0,
+        "a first click on disabled Back and a second on the band are not one double click"
+    );
+    cx.executor().advance_clock(CLICK_REACH);
+    let before = zooms(&browser, cx);
+    press(&browser, cx, above, 1);
+    press(&browser, cx, back.center(), 2);
+    assert_eq!(
+        zooms(&browser, cx) - before,
+        0,
+        "a first click on the band and a second on disabled Back are not one double click"
+    );
+    assert_eq!(
+        double_click_zooms(&browser, cx, back.center()),
+        1,
+        "both clicks on disabled Back still zoom like the titlebar"
+    );
+}
+
 #[test]
-fn only_the_second_of_two_back_to_back_band_presses_zooms() {
-    use crate::sidebar::header::{TitlebarGesture, TitlebarPress, titlebar_gesture};
-    let press = |serial, clicks| TitlebarPress { serial, clicks };
+fn only_the_second_of_two_back_to_back_presses_on_one_target_zooms() {
+    use crate::sidebar::header::{EMPTY_BAR, TitlebarGesture, titlebar_gesture};
+    let press = |serial, clicks| PressMark {
+        serial,
+        clicks,
+        target: EMPTY_BAR,
+    };
     assert_eq!(titlebar_gesture(None, press(7, 1)), TitlebarGesture::Drag);
     assert_eq!(
         titlebar_gesture(Some(press(6, 1)), press(7, 2)),
@@ -305,6 +456,17 @@ fn only_the_second_of_two_back_to_back_band_presses_zooms() {
         titlebar_gesture(Some(press(5, 1)), press(7, 2)),
         TitlebarGesture::Drag,
         "another press came between the two band presses"
+    );
+    assert_eq!(
+        titlebar_gesture(
+            Some(PressMark {
+                target: "toolbar-back",
+                ..press(6, 1)
+            }),
+            press(7, 2)
+        ),
+        TitlebarGesture::Drag,
+        "the two presses landed on different targets"
     );
     assert_eq!(
         titlebar_gesture(Some(press(6, 2)), press(7, 3)),
