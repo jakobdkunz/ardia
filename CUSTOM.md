@@ -49,6 +49,14 @@ The fork opens the same data folder as the installed Ardia (`~/Library/Applicati
 
 Copies of both are in `~/.config/ardia-custom` on the Mac mini. Losing them means the next build can't update the installed app, and you would have to install it by hand once.
 
+Builds run on the Mac mini, a self-hosted runner labelled `ardia-mini`:
+
+- The runner, its work folder, the engine cache and Xcode all live on the external drive at `/Volumes/Samsung 2TB/ardia-builder`, linked from `~/ardia-builder`. The internal disk is too full for them.
+- It runs as a login service (`~/Library/LaunchAgents/actions.runner.jakobdkunz-ardia.ardia-mini.plist`) at `Nice` 19, so builds yield to everything else on the machine.
+- Its environment is in `~/ardia-builder/runner/.env` (`DEVELOPER_DIR`, `ARDIA_ENGINE_CACHE`) and `.path`.
+- To build on GitHub's machines instead, set the repository variable `CUSTOM_BUILD_RUNNER` to `macos-26`.
+- Workflows from outside contributors' pull requests need your approval before they run, because they would run on the mini.
+
 The workflow also turns off any upstream workflow that a rebase brings in, because those need runners this fork doesn't have.
 
 To update by hand instead:
