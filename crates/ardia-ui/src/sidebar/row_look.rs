@@ -226,9 +226,11 @@ pub fn closed_top_app(state: &BrowserState, tab: &Tab) -> bool {
 
 pub fn row_marks(state: &BrowserState, tab: &Tab) -> RowMarks {
     let unloaded = ardia_state::pin_share::is_page_unloaded(state, &tab.id);
-    let faded = (state.settings.fade_unloaded_tabs && unloaded) || closed_top_app(state, tab);
     let sleeping = tab.page.is_asleep();
-    let dim_title = faded || (state.settings.strike_sleeping_tabs && (sleeping || unloaded));
+    let resting = sleeping || unloaded;
+    let whole = (state.settings.fade_unloaded_tabs && unloaded) || closed_top_app(state, tab);
+    let faded = whole || (state.settings.fade_sleeping_icons && resting);
+    let dim_title = whole || (state.settings.strike_sleeping_tabs && resting);
     RowMarks {
         faded,
         sleeping,

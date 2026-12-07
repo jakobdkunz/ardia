@@ -357,6 +357,18 @@ fn new_tabs_follow_the_position_setting_and_their_opener() {
 }
 
 #[test]
+fn new_tabs_can_go_above_the_current_tab() {
+    let mut e = Env::new();
+    let [a, b] = e.tabs(["a.com", "b.com"]);
+    e.set("newTabPosition", NewTabPosition::AboveCurrent);
+    e.activate(&b);
+    let above = e.tab("above.com");
+    assert_eq!(e.order()[e.index_of(&b) - 1], above);
+    assert!(e.index_of(&a) < e.index_of(&above));
+    e.check();
+}
+
+#[test]
 fn typed_text_becomes_a_search_or_an_address() {
     let mut e = Env::new();
     let t = e.tab("rust borrow checker");

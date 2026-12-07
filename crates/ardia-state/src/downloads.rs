@@ -503,6 +503,10 @@ impl DownloadList {
         forgotten
     }
 
+    pub fn downloading(&self) -> bool {
+        self.items.iter().any(|d| d.is_active() && !d.paused)
+    }
+
     pub fn active_progress(&self) -> Option<f64> {
         let active: Vec<&Download> = self
             .items

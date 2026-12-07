@@ -15,6 +15,7 @@ pub enum Pane {
     Plugins,
     Shortcuts,
     Advanced,
+    Special,
 }
 
 const SECTION_ALIASES: [(&str, Pane); 19] = [
@@ -53,7 +54,7 @@ impl Pane {
             })
     }
 
-    pub const ALL: [Pane; 8] = [
+    pub const ALL: [Pane; 9] = [
         Pane::General,
         Pane::Profiles,
         Pane::Tabs,
@@ -62,6 +63,7 @@ impl Pane {
         Pane::Plugins,
         Pane::Shortcuts,
         Pane::Advanced,
+        Pane::Special,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -74,6 +76,7 @@ impl Pane {
             Pane::Plugins => "Plugins",
             Pane::Shortcuts => "Shortcuts",
             Pane::Advanced => "Advanced",
+            Pane::Special => "Special",
         }
     }
 
@@ -91,6 +94,7 @@ impl Pane {
             Pane::Plugins => "puzzlepiece.fill",
             Pane::Shortcuts => "keyboard.fill",
             Pane::Advanced => "slider.horizontal.3",
+            Pane::Special => "star.fill",
         }
     }
 
@@ -104,6 +108,7 @@ impl Pane {
             Pane::Plugins => Icon::Puzzle,
             Pane::Shortcuts => Icon::Keyboard,
             Pane::Advanced => Icon::Sliders,
+            Pane::Special => Icon::Star,
         }
     }
 
@@ -116,6 +121,7 @@ impl Pane {
             Pane::Automations => 0xAF52DE,
             Pane::Plugins => 0x30B0C7,
             Pane::Shortcuts => 0xFF2D55,
+            Pane::Special => 0xFFB800,
         }
     }
 
@@ -196,6 +202,7 @@ pub enum Custom {
     EngineMode,
     PageEngine,
     WebsiteEngines,
+    CommandBarWidth,
 }
 
 pub type Options = &'static [(&'static str, &'static str)];
@@ -472,7 +479,9 @@ impl Row {
 
 use Control::{Button, Cards as CardChoice, Checklist, Link, Note, Popup, Segmented, Toggle};
 use Custom as C;
-use Pane::{Advanced, Appearance, Automations, General, Plugins, Profiles, Shortcuts, Tabs};
+use Pane::{
+    Advanced, Appearance, Automations, General, Plugins, Profiles, Shortcuts, Special, Tabs,
+};
 
 const NEEDS_SIDEBAR: &str = "Use vertical tabs to change this";
 const NEEDS_CALENDAR: &str = "Allow calendar access to use this";
@@ -500,19 +509,22 @@ pub const WINDOWS_AND_TABS: Options =
 pub const SIDEBAR_SIDES: Options = &[("left", "Left"), ("right", "Right")];
 pub const SLEEPING_LOOKS: Options = &[
     ("normal", "Look normal"),
-    ("strike", "Dim title"),
-    ("fade", "Fade icon and title"),
+    ("strike", "Fade title only"),
+    ("icon", "Fade icon only"),
+    ("both", "Fade icon and title"),
 ];
 pub const NEW_TAB_OPENS: Options = &[("page", "New Tab page"), ("commandBar", "Command bar")];
 pub const NEW_TABS_DOWN: Options = &[
     ("bottom", "At the bottom"),
     ("top", "At the top"),
     ("nextToCurrent", "Below the current tab"),
+    ("aboveCurrent", "Above the current tab"),
 ];
 pub const NEW_TABS_ACROSS: Options = &[
     ("bottom", "On the right"),
     ("top", "On the left"),
     ("nextToCurrent", "Next to the current tab"),
+    ("aboveCurrent", "Before the current tab"),
 ];
 pub const OTHER_SITE_LINKS: Options = &[("same", "Same tab"), ("peek", "Peek")];
 const TAB_HOLD: Options = &[
@@ -1239,6 +1251,33 @@ pub const ROWS: &[Row] = &[
     row("advanced.automationRules", Advanced, "Command line and automation", "Automation rules", Note)
         .explains("Rules from hooks.json and config.json stay off until you approve them.")
         .keys("hooks hooks.json approve launchactions address bar providers rules"),
+    row("special.copyUrlButton", Special, "Address bar", "Copy URL button instead of Bookmark", Toggle("copyUrlButton"))
+        .says("The address field shows Copy URL where the bookmark button was, as in Arc.")
+        .keys("copy url link button bookmark star address field arc replace"),
+    row("special.commandBarSiteButton", Special, "Address bar", "Show the info button in the command bar", Toggle("commandBarSiteButton"))
+        .says("The ⓘ button at the end of the command bar. The address field's own site controls button stays.")
+        .keys("info i button site controls command bar omnibox hide remove"),
+    row("special.commandBarWidth", Special, "Address bar", "Command bar width", Control::Custom(C::CommandBarWidth))
+        .says("How wide the command bar opens when you click the address field.")
+        .keys("command bar omnibox width wide wider narrow skinny size dropdown address field"),
+    row("special.switchToOpenTabs", Special, "Command bar", "Offer to switch to open tabs", Toggle("switchToOpenTabs"))
+        .says("Typing a site you already have open offers its tab first. Off, Enter always opens the site.")
+        .keys("switch to tab open tab command bar omnibox typing duplicate existing tab"),
+    row("special.trailingSpaceSearches", Special, "Command bar", "A trailing space means search", Toggle("trailingSpaceSearches"))
+        .says("Typing \"youtube \" with a space at the end searches for it instead of opening the site.")
+        .keys("space search query command bar omnibox enter website instead of search trailing"),
+    row("special.simpleTabHoverMenu", Special, "Tabs", "Simple tab hover menu", Toggle("simpleTabHoverMenu"))
+        .says("Leaves out the pin and bookmark buttons and shows the whole title.")
+        .keys("tab hover menu card pin bookmark title full whole simple"),
+    row("special.openDownloadsOnStart", Special, "Downloads", "Open downloads when a download starts", Toggle("openDownloadsOnStart"))
+        .says("Downloads that ask you to keep or discard them still open it.")
+        .keys("downloads tray panel popover auto open automatically start"),
+    row("special.newTabPosition", Special, "Changed from Ardia", "Add new tabs", Control::Custom(C::NewTabPosition))
+        .says("Also in Tabs. Now with Above the current tab.")
+        .keys("new tab position above before current tab"),
+    row("special.sleepingTabs", Special, "Changed from Ardia", "Sleeping and unloaded tabs", Control::Custom(C::SleepingTabs))
+        .says("Also in Tabs. Now fades the icon, the title, or both.")
+        .keys("sleeping unloaded tabs fade icon title"),
 ];
 
 pub fn keep_active_site_of(typed: &str) -> String {
@@ -1599,7 +1638,8 @@ mod tests {
                 "Automations",
                 "Plugins",
                 "Shortcuts",
-                "Advanced"
+                "Advanced",
+                "Special"
             ]
         );
         let settings = Settings::default();

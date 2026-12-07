@@ -450,6 +450,7 @@ pub struct SuggestOptions<'a> {
     pub current_url: Option<&'a str>,
     pub prevent_inline: bool,
     pub switch_to_open_tab: bool,
+    pub trailing_space_searches: bool,
     pub bangs: Option<&'a Bangs>,
     pub scope: Option<&'a SearchScope>,
     pub extensions: &'a [ExtensionCandidate],
@@ -470,6 +471,7 @@ impl<'a> SuggestOptions<'a> {
             current_url: None,
             prevent_inline: false,
             switch_to_open_tab: true,
+            trailing_space_searches: false,
             bangs: None,
             scope: None,
             extensions: &[],
@@ -861,6 +863,50 @@ fn strip_web_scheme(query: &str) -> &str {
 }
 
 pub fn build_suggestions(
+    raw: &str,
+    index: &SuggestionIndex,
+    tabs: &[OpenTabRow<'_>],
+    options: &SuggestOptions<'_>,
+) -> SuggestionResult {
+    let tabs = if options.switch_to_open_tab {
+        tabs
+    } else {
+        &[]
+    };
+    let mut result = suggestions_for(raw, index, tabs, options);
+    if let Some(text) = trailing_space_search(raw, options) {
+        let url = options.engine.search_url(text);
+        result.items.retain(|item| {
+            !matches!(item, Suggestion::Search { query, suggested: false, .. } if query == text)
+        });
+        result.items.insert(
+            0,
+            Suggestion::Search {
+                query: text.to_owned(),
+                url,
+                engine: options.engine.name.clone(),
+                suggested: false,
+                bang: false,
+            },
+        );
+        result.items.truncate(options.limit.max(1));
+        result.completion.clear();
+    }
+    result
+}
+
+fn trailing_space_search<'a>(raw: &'a str, options: &SuggestOptions<'_>) -> Option<&'a str> {
+    let text = raw.trim();
+    let wanted = options.trailing_space_searches
+        && options.scope.is_none()
+        && raw.ends_with(char::is_whitespace)
+        && !text.is_empty()
+        && !text.starts_with('?')
+        && options.bangs.is_none_or(|b| b.find(text).is_none());
+    wanted.then_some(text)
+}
+
+fn suggestions_for(
     raw: &str,
     index: &SuggestionIndex,
     tabs: &[OpenTabRow<'_>],
@@ -1691,6 +1737,65 @@ mod tests {
         );
         assert!(matches!(&result.items[1], Suggestion::Search { query, .. } if query == "git"));
         assert!(result.items.len() <= 8);
+    }
+
+    fn suggest_with(
+        text: &str,
+        tabs: &[OpenTabRow<'_>],
+        change: impl FnOnce(&mut SuggestOptions<'_>),
+    ) -> SuggestionResult {
+        let index = SuggestionIndex::build(history(), bookmarks());
+        let engines = built_in_engines();
+        let mut options = SuggestOptions::new(&engines[0], NOW);
+        change(&mut options);
+        build_suggestions(text, &index, tabs, &options)
+    }
+
+    #[test]
+    fn a_trailing_space_searches_first_when_asked() {
+        let result = suggest_with("git ", &[], |o| o.trailing_space_searches = true);
+        assert!(
+            matches!(&result.items[0], Suggestion::Search { query, suggested: false, .. } if query == "git"),
+            "{:?}",
+            result.items
+        );
+        assert_eq!(result.completion, "");
+        let searches = result
+            .items
+            .iter()
+            .filter(|s| matches!(s, Suggestion::Search { query, suggested: false, .. } if query == "git"))
+            .count();
+        assert_eq!(searches, 1);
+    }
+
+    #[test]
+    fn without_a_trailing_space_the_site_still_comes_first() {
+        let result = suggest_with("git", &[], |o| o.trailing_space_searches = true);
+        assert!(matches!(&result.items[0], Suggestion::Page { .. }));
+    }
+
+    #[test]
+    fn turning_off_switch_to_tab_leaves_out_open_tabs() {
+        let tab = TabId::new("tab-1");
+        let tabs = [OpenTabRow {
+            id: &tab,
+            url: "https://news.ycombinator.com/",
+            title: "HN",
+            custom_title: None,
+            favicon: None,
+        }];
+        let result = suggest_with("hacker", &tabs, |o| o.switch_to_open_tab = false);
+        assert!(
+            !result.items.iter().any(|s| matches!(
+                s,
+                Suggestion::Page {
+                    tab_id: Some(_),
+                    ..
+                }
+            )),
+            "{:?}",
+            result.items
+        );
     }
 
     #[test]

@@ -16,7 +16,7 @@ use crate::content::nav_buttons::{HistoryButton, NavPlace, ReloadButton, back_ms
 use crate::keybindings::hint;
 use crate::msg::{MenuTarget, Msg};
 use crate::primitives::a11y::Accessible;
-use crate::primitives::controls::{IconButton, progress_ring, tooltip};
+use crate::primitives::controls::{IconButton, tooltip};
 use crate::primitives::icons::{Icon, icon};
 use crate::window::chrome::Chrome;
 use crate::window::page_overlays::HistoryDirection;
@@ -538,6 +538,7 @@ fn toggle_downloads_panel(
 pub fn downloads_button(c: &Chrome) -> AnyElement {
     let p = *c.p;
     let progress = c.state.downloads.active_progress();
+    let downloading = c.state.downloads.downloading();
     let open = c.window.chrome.downloads_open
         || matches!(c.window.chrome.popover, Some(Popover::Downloads));
     let tip = with_shortcut("Downloads", hint(c.state, "downloads"));
@@ -603,26 +604,19 @@ pub fn downloads_button(c: &Chrome) -> AnyElement {
                 toggle_downloads_panel(&emit, &window_id, open, true, window, cx);
             }
         })
-        .child(icon(
-            Icon::ArrowDownCircle,
-            DOWNLOADS_GLYPH,
-            p.downloads_tint,
-        ))
-        .when_some(progress, |this, fraction| {
-            this.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(progress_ring(
-                        19.,
-                        fraction as f32,
-                        p.downloads_tint.opacity(0.2),
-                        p.form_accent,
-                    )),
-            )
+        .when(!downloading, |this| {
+            this.child(icon(
+                Icon::ArrowDownCircle,
+                DOWNLOADS_GLYPH,
+                p.downloads_tint,
+            ))
+        })
+        .when(downloading, |this| {
+            this.child(crate::primitives::download_badge::download_badge(
+                progress,
+                p.downloads_tint,
+                p.downloads_tint.opacity(0.1),
+            ))
         })
         .into_any_element()
 }

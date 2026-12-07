@@ -63,6 +63,9 @@ pub fn downloads_panel_opens_for(
     if before.is_some() && !held {
         return None;
     }
+    if !held && !state.settings.open_downloads_on_start {
+        return None;
+    }
     let window = state.focus_order.first()?;
     let chrome = &state.window(window.as_str())?.chrome;
     if chrome.popover.is_some()
@@ -282,6 +285,16 @@ mod tests {
     use serde_json::json;
 
     fn panel_app() -> (std::sync::Arc<AppCoordinator>, WindowId, String) {
+        let (app, window, profile) = quiet_panel_app();
+        app.dispatch_action(Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new().set("openDownloadsOnStart", true),
+            from_sync: false,
+        })
+        .expect("opens on start");
+        (app, window, profile)
+    }
+
+    fn quiet_panel_app() -> (std::sync::Arc<AppCoordinator>, WindowId, String) {
         let store = std::sync::Arc::new(ardia_state::BrowserStore::in_memory(
             BrowserState::from_session(
                 ardia_state::persistence::session::SessionData::fresh(Default::default()),
@@ -371,6 +384,16 @@ mod tests {
             None,
             "an update to a listed download doesn't reopen it"
         );
+    }
+
+    #[test]
+    fn by_default_a_new_download_leaves_the_panel_closed_but_a_held_one_opens_it() {
+        let (app, window, profile) = quiet_panel_app();
+        see(&app, row("one", &profile, json!({})));
+        assert_eq!(popover(&app, &window), None);
+        let held = json!({ "url": "http://dl.example/one", "dangerous": true });
+        see(&app, row("one", &profile, held));
+        assert_eq!(popover(&app, &window), Some(Popover::Downloads));
     }
 
     #[test]

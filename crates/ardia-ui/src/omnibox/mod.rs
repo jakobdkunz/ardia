@@ -243,6 +243,7 @@ pub struct CommandPanel {
     pub extensions: Vec<ExtensionCandidate>,
     pub providers: Vec<ActiveProvider>,
     pub keyword_scopes: bool,
+    pub picks_open_tabs: bool,
     provider_rows: HashMap<String, (String, Vec<ProviderRow>)>,
     provider_round: u64,
     provider_tasks: Vec<gpui::Task<()>>,
@@ -450,6 +451,7 @@ impl CommandPanel {
             extensions: Vec::new(),
             providers: Vec::new(),
             keyword_scopes: true,
+            picks_open_tabs: false,
             provider_rows: HashMap::new(),
             provider_round: 0,
             provider_tasks: Vec::new(),
@@ -992,7 +994,9 @@ impl CommandPanel {
         options.current_url = current_tab.and(active.map(|t| t.url.as_str()));
         options.prevent_inline = prevent_inline;
         options.bangs = Some(&bangs);
-        options.switch_to_open_tab = true;
+        options.switch_to_open_tab = self.picks_open_tabs || state.settings.switch_to_open_tabs;
+        options.trailing_space_searches =
+            !self.picks_open_tabs && state.settings.trailing_space_searches;
         options.scope = self.scope.as_ref();
         let sections = self.provider_sections();
         options.providers = &sections;

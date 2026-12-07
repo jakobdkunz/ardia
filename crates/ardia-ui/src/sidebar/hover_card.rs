@@ -1214,22 +1214,25 @@ fn bookmark_of(c: &Chrome, tab: &Tab) -> Option<ardia_state::ids::BookmarkId> {
 fn actions(c: &Chrome, tab: &Tab) -> Vec<AnyElement> {
     let mut out = Vec::new();
     let pinned = tab.pin.is_some();
-    out.push(action_tile(
-        c,
-        "pin",
-        if pinned { Icon::PinSlash } else { Icon::Pin },
-        if pinned { "Unpin" } else { "Pin" },
-        false,
-        vec![Msg::Store(ardia_state::Action::SetPin {
-            tab: tab.id.clone(),
-            pin: if pinned {
-                None
-            } else {
-                Some(ardia_state::model::TabPin::TILE)
-            },
-        })],
-    ));
-    if !tab.url.is_empty() && c.state.settings.show_bookmarks {
+    let simple = c.state.settings.simple_tab_hover_menu;
+    if !simple {
+        out.push(action_tile(
+            c,
+            "pin",
+            if pinned { Icon::PinSlash } else { Icon::Pin },
+            if pinned { "Unpin" } else { "Pin" },
+            false,
+            vec![Msg::Store(ardia_state::Action::SetPin {
+                tab: tab.id.clone(),
+                pin: if pinned {
+                    None
+                } else {
+                    Some(ardia_state::model::TabPin::TILE)
+                },
+            })],
+        ));
+    }
+    if !simple && !tab.url.is_empty() && c.state.settings.show_bookmarks {
         let existing = bookmark_of(c, tab);
         let msg = match existing.clone() {
             Some(id) => Msg::Store(ardia_state::Action::RemoveBookmark {
@@ -1299,6 +1302,8 @@ pub fn tab_card(c: &Chrome, tab: &Tab) -> AnyElement {
         return card;
     }
     let p = c.p;
+    let simple = c.state.settings.simple_tab_hover_menu;
+    let actions = actions(c, tab);
     let full_url = c.state.settings.show_full_url_in_tab_hover_menu;
     let address = card_address(&tab.url, full_url);
     let sleeping = tab.page.is_asleep();
@@ -1310,31 +1315,34 @@ pub fn tab_card(c: &Chrome, tab: &Tab) -> AnyElement {
         .p(px(PAD))
         .flex()
         .flex_col()
-        .child(
-            div()
-                .h(px(HEADER))
-                .flex()
-                .items_center()
-                .gap(px(crate::sidebar::tab_row::TITLE_GAP))
-                .child(render_favicon(&c.favicon(tab), c.look.icon_points(16.), p))
-                .child(match crate::sidebar::away_title::away_title(tab) {
-                    Some(away) => crate::sidebar::away_title::away_label(
-                        &away,
-                        crate::sidebar::away_title::AwayLabel {
-                            color: p.text,
-                            size: 13.,
-                            weight: FontWeight::MEDIUM,
-                            height: 18.,
-                            dim_title: false,
-                            max_width: WIDTH - 2.0 * PAD - 16.0,
-                        },
-                    ),
-                    None => fade_label(tab_title(tab), p.text, 13.)
-                        .weight(FontWeight::MEDIUM)
-                        .line_height(18.)
-                        .into_any_element(),
-                }),
-        )
+        .when(simple, |this| this.child(whole_title_header(c, tab)))
+        .when(!simple, |this| {
+            this.child(
+                div()
+                    .h(px(HEADER))
+                    .flex()
+                    .items_center()
+                    .gap(px(crate::sidebar::tab_row::TITLE_GAP))
+                    .child(render_favicon(&c.favicon(tab), c.look.icon_points(16.), p))
+                    .child(match crate::sidebar::away_title::away_title(tab) {
+                        Some(away) => crate::sidebar::away_title::away_label(
+                            &away,
+                            crate::sidebar::away_title::AwayLabel {
+                                color: p.text,
+                                size: 13.,
+                                weight: FontWeight::MEDIUM,
+                                height: 18.,
+                                dim_title: false,
+                                max_width: WIDTH - 2.0 * PAD - 16.0,
+                            },
+                        ),
+                        None => fade_label(tab_title(tab), p.text, 13.)
+                            .weight(FontWeight::MEDIUM)
+                            .line_height(18.)
+                            .into_any_element(),
+                    }),
+            )
+        })
         .when(!address.is_empty(), |this| {
             this.child(
                 div()
@@ -1385,13 +1393,44 @@ pub fn tab_card(c: &Chrome, tab: &Tab) -> AnyElement {
                     ),
             )
         })
+        .when(!actions.is_empty(), |this| {
+            this.child(
+                div()
+                    .w_full()
+                    .mt(px(row_look::SPACE_M))
+                    .flex()
+                    .gap(px(ACTION_GAP))
+                    .children(actions),
+            )
+        })
+        .into_any_element()
+}
+
+fn whole_title_header(c: &Chrome, tab: &Tab) -> AnyElement {
+    let p = c.p;
+    div()
+        .min_h(px(HEADER))
+        .flex()
+        .items_start()
+        .gap(px(crate::sidebar::tab_row::TITLE_GAP))
         .child(
             div()
-                .w_full()
-                .mt(px(row_look::SPACE_M))
+                .flex_none()
+                .h(px(18.))
                 .flex()
-                .gap(px(ACTION_GAP))
-                .children(actions(c, tab)),
+                .items_center()
+                .child(render_favicon(&c.favicon(tab), c.look.icon_points(16.), p)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(px(13.))
+                .line_height(px(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.text)
+                .whitespace_normal()
+                .child(tab.display_title()),
         )
         .into_any_element()
 }

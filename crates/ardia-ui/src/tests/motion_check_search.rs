@@ -189,6 +189,13 @@ pub const SHRINK_TEXT: &str = "ite3";
 
 pub fn stage(cx: &mut TestAppContext, opener: Opener) -> Browser {
     let browser = Browser::open(cx);
+    browser.act(
+        cx,
+        ardia_state::Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new().set("switchToOpenTabs", true),
+            from_sync: false,
+        },
+    );
     let setting = match opener {
         Opener::CentredBar => Some(("commandBarPlacement", "centred")),
         Opener::SidebarField => Some(("addressBar", "sidebar")),

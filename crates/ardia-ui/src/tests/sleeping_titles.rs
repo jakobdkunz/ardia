@@ -524,6 +524,6 @@ fn sleeping_look_picker_labels_dim_title() {
     assert!(
         crate::settings::rows::SLEEPING_LOOKS
             .iter()
-            .any(|&(value, label)| value == "strike" && label == "Dim title")
+            .any(|&(value, label)| value == "strike" && label == "Fade title only")
     );
 }

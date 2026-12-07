@@ -246,6 +246,7 @@ impl BrowserWindowView {
                 let before = window.focused(cx);
                 let mut panel = CommandPanel::new(cx);
                 panel.keyword_scopes = false;
+                panel.picks_open_tabs = true;
                 panel.prepare(
                     &state,
                     PanelRequest {

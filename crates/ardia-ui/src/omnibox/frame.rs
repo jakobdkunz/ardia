@@ -112,9 +112,21 @@ pub fn centred_frame(card: Rect, window_width: f32) -> Frame {
 }
 
 pub fn dropdown_frame(anchor: UrlAnchor, sidebar_right: bool, window_width: f32) -> Frame {
+    dropdown_frame_sized(anchor, sidebar_right, window_width, None)
+}
+
+pub fn dropdown_frame_sized(
+    anchor: UrlAnchor,
+    sidebar_right: bool,
+    window_width: f32,
+    chosen_width: Option<f64>,
+) -> Frame {
     let shown =
         anchor.left >= 0.0 && (!sidebar_right || window_width <= 0.0 || anchor.left < window_width);
-    let wanted = DROPDOWN_MIN_WIDTH.max(anchor.width + DROPDOWN_PAST_FIELD);
+    let wanted = match chosen_width {
+        Some(chosen) => (chosen as f32).max(anchor.width),
+        None => DROPDOWN_MIN_WIDTH.max(anchor.width + DROPDOWN_PAST_FIELD),
+    };
     let end = if shown {
         anchor.left + anchor.width
     } else {
