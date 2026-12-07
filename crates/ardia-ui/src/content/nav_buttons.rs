@@ -294,7 +294,10 @@ fn inert_press<T: 'static>(
     state: gpui::Entity<T>,
     flag: fn(&mut T) -> &mut bool,
 ) -> gpui::Stateful<gpui::Div> {
-    this.on_mouse_down(MouseButton::Left, move |event, _, cx| {
+    this.on_mouse_down(MouseButton::Left, move |event, window, cx| {
+        if event.click_count <= 1 {
+            crate::sidebar::header::note_titlebar_press(event, window);
+        }
         let passes = state.update(cx, |s, _| disabled_press_passes(event, flag(s)));
         if !passes {
             cx.stop_propagation();

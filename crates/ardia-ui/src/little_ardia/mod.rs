@@ -1702,11 +1702,7 @@ fn little_bar(
         .w_full()
         .h(px(height))
         .on_mouse_down(MouseButton::Left, |event, window, _| {
-            if event.click_count >= 2 {
-                window.titlebar_double_click();
-            } else {
-                crate::sidebar::header::move_window_natively(window);
-            }
+            crate::sidebar::header::titlebar_press(event, window)
         })
         .when_some(tab, |this, tab| {
             this.children(nav_buttons(c, tab, button_top)).child(

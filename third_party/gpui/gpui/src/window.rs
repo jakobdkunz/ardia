@@ -1652,6 +1652,7 @@ pub struct Window {
     pub(crate) mouse_position: Point<Pixels>,
     pub(crate) mouse_hit_test: HitTest,
     pointer_exited: bool,
+    mouse_down_serial: u64,
     pointer_exits: u64,
     last_drag_move: Option<(Point<Pixels>, MouseButton, Modifiers)>,
     modifiers: Modifiers,
@@ -2983,6 +2984,7 @@ impl Window {
             mouse_position,
             mouse_hit_test: HitTest::default(),
             pointer_exited: false,
+            mouse_down_serial: 0,
             pointer_exits: 0,
             last_drag_move: None,
             modifiers,
@@ -4644,6 +4646,11 @@ impl Window {
     pub fn modifiers(&self) -> Modifiers {
         crate::fast::dependencies::read_keys(self);
         self.modifiers
+    }
+
+    #[allow(missing_docs)]
+    pub fn mouse_down_serial(&self) -> u64 {
+        self.mouse_down_serial
     }
 
     /// Returns true if the last input event was keyboard-based (key press, tab navigation, etc.)
@@ -8450,6 +8457,9 @@ impl Window {
     /// Dispatch a mouse, keyboard, or touch event on the window.
     #[profiling::function]
     pub fn dispatch_event(&mut self, event: PlatformInput, cx: &mut App) -> DispatchEventResult {
+        if matches!(event, PlatformInput::MouseDown(_)) {
+            self.mouse_down_serial = self.mouse_down_serial.wrapping_add(1);
+        }
         if let Some(result) = crate::fast::beyond_window::outside_press::dispatch(self, &event, cx)
         {
             return result;

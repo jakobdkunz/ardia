@@ -2527,11 +2527,7 @@ impl SettingsWindowView {
             .items_center()
             .gap(px(2.))
             .on_mouse_down(MouseButton::Left, |event, window, _| {
-                if event.click_count >= 2 {
-                    window.titlebar_double_click();
-                } else {
-                    crate::sidebar::header::move_window_natively(window);
-                }
+                crate::sidebar::header::titlebar_press(event, window)
             })
             .child(
                 div().debug_selector(|| "settings-back".into()).child(
@@ -2665,11 +2661,7 @@ impl SettingsWindowView {
                     .w(px(NAV_WIDTH))
                     .h(px(TITLEBAR))
                     .on_mouse_down(MouseButton::Left, |event, window, _| {
-                        if event.click_count >= 2 {
-                            window.titlebar_double_click();
-                        } else {
-                            crate::sidebar::header::move_window_natively(window);
-                        }
+                        crate::sidebar::header::titlebar_press(event, window)
                     }),
             )
             .children(plugin_consent)
