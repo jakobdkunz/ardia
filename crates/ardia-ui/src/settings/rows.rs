@@ -1267,7 +1267,7 @@ pub const ROWS: &[Row] = &[
         .says("Typing \"youtube \" with a space at the end searches for it instead of opening the site.")
         .keys("space search query command bar omnibox enter website instead of search trailing"),
     row("special.simpleTabHoverMenu", Special, "Tabs", "Simple tab hover menu", Toggle("simpleTabHoverMenu"))
-        .says("Leaves out the pin and bookmark buttons and shows the whole title.")
+        .says("Leaves out the pin, bookmark and split buttons and shows the whole title.")
         .keys("tab hover menu card pin bookmark title full whole simple"),
     row("special.openDownloadsOnStart", Special, "Downloads", "Open downloads when a download starts", Toggle("openDownloadsOnStart"))
         .says("Downloads that ask you to keep or discard them still open it.")
