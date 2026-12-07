@@ -51,9 +51,10 @@ Copies of both are in `~/.config/ardia-custom` on the Mac mini. Losing them mean
 
 Builds run on the Mac mini, a self-hosted runner labelled `ardia-mini`:
 
-- The runner, its work folder, the engine cache and Xcode all live on the external drive at `/Volumes/Samsung 2TB/ardia-builder`, linked from `~/ardia-builder`. The internal disk is too full for them.
+- The runner lives in `~/actions-runner` on the internal disk. macOS asks a person to approve a background service's access to an external drive, so nothing it uses is on the Samsung drive.
+- The mini has only the Command Line Tools, not Xcode. When there's no Metal compiler, `scripts/build-gpui-macos.sh` builds with `gpui_macos/runtime_shaders`, which compiles the shaders when the app starts, and the icon stays flat because there's no `actool`.
 - It runs as a login service (`~/Library/LaunchAgents/actions.runner.jakobdkunz-ardia.ardia-mini.plist`) at `Nice` 19, so builds yield to everything else on the machine.
-- Its environment is in `~/ardia-builder/runner/.env` (`DEVELOPER_DIR`, `ARDIA_ENGINE_CACHE`) and `.path`.
+- Its `PATH` is in `~/actions-runner/.path`.
 - To build on GitHub's machines instead, set the repository variable `CUSTOM_BUILD_RUNNER` to `macos-26`.
 - Workflows from outside contributors' pull requests need your approval before they run, because they would run on the mini.
 

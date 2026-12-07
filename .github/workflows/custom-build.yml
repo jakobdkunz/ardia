@@ -55,13 +55,13 @@ jobs:
             --jq '.[] | select(.state == "active" and .name != "Custom build") | .id' |
             while read -r id; do gh workflow disable "$id"; done
       - name: Xcode
-        if: steps.sync.outputs.build == 'true'
+        if: steps.sync.outputs.build == 'true' && runner.environment == 'github-hosted'
         run: |
           latest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
           if [ -n "$latest" ]; then sudo xcode-select -s "$latest/Contents/Developer"; fi
           xcodebuild -version
       - name: Metal toolchain
-        if: steps.sync.outputs.build == 'true'
+        if: steps.sync.outputs.build == 'true' && runner.environment == 'github-hosted'
         run: scripts/ci/metal-toolchain.sh
       - name: Rust toolchain
         if: steps.sync.outputs.build == 'true'
