@@ -47,7 +47,7 @@ The fork opens the same data folder as the installed Ardia (`~/Library/Applicati
 | `CODESIGN_P12_BASE64`, `CODESIGN_P12_PASSWORD` | The signing identity, a Developer ID Application certificate from your Apple Developer account. The workflow signs with whichever identity is in it. A Developer ID signature is what keeps keychain and privacy permissions across updates: a self-signed one is tied to each build, so every update asks again. |
 | `SPARKLE_ED_PRIVATE_KEY` | Signs each update. Its public half is `scripts/custom/sparkle-public-key`. |
 
-A copy of the Sparkle key, and of the old self-signed certificate, is in `~/.config/ardia-custom` on the Mac mini. The Developer ID certificate is backed up in `~/.config/ardia-custom` on the MacBook Air. Losing them means the next build can't update the installed app, and you would have to install it by hand once.
+Backups of the Sparkle key and the Developer ID identity (`developer-id.key`, `.pem`, `.p12` and its password; team 8SA7Q8D4L3, expires 2028-01-06) are in `~/.config/ardia-custom` on the Mac mini. When the certificate expires, create a new Developer ID Application certificate from a new CSR and replace the two secrets. Losing them means the next build can't update the installed app, and you would have to install it by hand once.
 
 Builds run on the Mac mini, a self-hosted runner labelled `ardia-mini`:
 
