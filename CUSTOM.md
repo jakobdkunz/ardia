@@ -26,9 +26,10 @@ Also: the Downloads button shows an Arc-style spinning progress badge while some
 ## Updating from upstream
 
 ```sh
-git fetch upstream
-git rebase upstream/main
-git push --force-with-lease
+scripts/custom/update.sh
+git push --force-with-lease origin main
 ```
+
+The script rebases onto the newest upstream commit whose prebuilt macOS engine is published, which can be a few commits behind upstream's tip when Ardia has just changed the engine and hasn't published it yet.
 
 Pushing to `main` runs **Custom build** (`.github/workflows/custom-build.yml`), which uploads `Ardia.zip` as an artifact. The app is named "Ardia Dev" and keeps its data apart from an installed Ardia.
