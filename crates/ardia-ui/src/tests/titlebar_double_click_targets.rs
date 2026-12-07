@@ -264,7 +264,12 @@ fn still_open(browser: &Browser, cx: &mut TestAppContext) -> bool {
     cx.windows().contains(&browser.handle.into())
 }
 
-fn double_click_zooms(browser: &Browser, cx: &mut TestAppContext, at: Point<Pixels>) -> usize {
+struct DoubleClick {
+    zooms: usize,
+    closed: bool,
+}
+
+fn double_click(browser: &Browser, cx: &mut TestAppContext, at: Point<Pixels>) -> DoubleClick {
     cx.executor().advance_clock(CLICK_REACH);
     let counter =
         VisualTestContext::from_window(browser.handle.into(), cx).titlebar_double_click_counter();
@@ -274,8 +279,19 @@ fn double_click_zooms(browser: &Browser, cx: &mut TestAppContext, at: Point<Pixe
             press(browser, cx, at, click_count);
         }
     }
-    counter() - before
+    DoubleClick {
+        zooms: counter() - before,
+        closed: !still_open(browser, cx),
+    }
 }
+
+fn double_click_zooms(browser: &Browser, cx: &mut TestAppContext, at: Point<Pixels>) -> usize {
+    let outcome = double_click(browser, cx, at);
+    assert!(!outcome.closed, "double-clicking {at:?} closed the window");
+    outcome.zooms
+}
+
+const CLOSES_THE_WINDOW: &str = "Close";
 
 fn plain_label(label: &str) -> &str {
     label.split(" (").next().unwrap_or(label).trim()
@@ -306,6 +322,14 @@ fn empty_band(browser: &Browser, cx: &mut TestAppContext, layout: &Layout) -> Po
 #[gpui::test]
 fn double_clicking_any_top_bar_control_high_or_centred_never_zooms(cx: &mut TestAppContext) {
     let menu = (!ardia_state::shortcuts::Platform::current().is_mac()).then_some("Menu");
+    let window_buttons: Vec<&str> = crate::window::caption_buttons::captions(
+        crate::window::caption_buttons::platform(),
+        false,
+        false,
+    )
+    .into_iter()
+    .map(crate::window::caption_buttons::Control::label)
+    .collect();
     for layout in LAYOUTS {
         let browser = open(cx, layout);
         let area = top_bar_area(&browser, cx, layout);
@@ -323,7 +347,13 @@ fn double_clicking_any_top_bar_control_high_or_centred_never_zooms(cx: &mut Test
             });
         }
         let labels: Vec<&str> = targets.iter().map(|t| t.label.as_str()).collect();
-        for expected in layout.controls.iter().copied().chain(menu) {
+        for expected in layout
+            .controls
+            .iter()
+            .copied()
+            .chain(menu)
+            .chain(window_buttons.iter().copied())
+        {
             assert!(
                 labels.iter().any(|label| plain_label(label) == expected),
                 "{}: {expected:?} is swept, found {labels:?}",
@@ -333,10 +363,15 @@ fn double_clicking_any_top_bar_control_high_or_centred_never_zooms(cx: &mut Test
         for target in &targets {
             for (spot, at) in probes(target) {
                 let fresh = open(cx, layout);
+                let outcome = double_click(&fresh, cx, at);
                 assert_eq!(
-                    double_click_zooms(&fresh, cx, at),
-                    0,
+                    outcome.zooms, 0,
                     "{}: double-clicking the {spot} of {:?} at {at:?} must not zoom the window",
+                    layout.name, target.label
+                );
+                assert!(
+                    !outcome.closed || plain_label(&target.label) == CLOSES_THE_WINDOW,
+                    "{}: double-clicking the {spot} of {:?} closed the window",
                     layout.name,
                     target.label
                 );
