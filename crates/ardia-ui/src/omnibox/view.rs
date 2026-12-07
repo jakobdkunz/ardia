@@ -17,7 +17,7 @@ use gpui::{
 use crate::look::Look;
 use crate::msg::Msg;
 use crate::omnibox::frame::{
-    Frame, UrlAnchor, Variant, centred_frame, dropdown_frame, field_frame_for,
+    Frame, UrlAnchor, Variant, centred_frame, dropdown_frame_sized, field_frame_for,
 };
 use crate::omnibox::labels::{destination_label, removable_url, row_hint, suggestion_labels};
 use crate::omnibox::pulse::{
@@ -269,7 +269,12 @@ pub fn panel_frame(c: &Chrome, variant: Variant) -> Frame {
         }
         Variant::Floating => centred_frame(c.layout.card, width),
         Variant::Dropdown => match dropdown_anchor(c) {
-            Some(anchor) => dropdown_frame(anchor, c.layout.trailing, width),
+            Some(anchor) => dropdown_frame_sized(
+                anchor,
+                c.layout.trailing,
+                width,
+                c.state.settings.command_bar_width,
+            ),
             None => centred_frame(c.layout.card, width),
         },
         Variant::Panel => {
@@ -1012,6 +1017,7 @@ fn body(c: &Chrome, variant: Variant, panel: Option<&CommandPanel>) -> gpui::Div
         .child(field)
         .when(
             dropdown
+                && c.state.settings.command_bar_site_button
                 && c.window.kind != WindowKind::LittleArdia
                 && c.active.is_some_and(|t| !t.url.is_empty()),
             |this| this.child(site_controls_button(c)),

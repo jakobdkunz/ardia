@@ -464,8 +464,8 @@ fn settings_popups_pick_values_and_use_native_menus_when_available(cx: &mut Test
     let item = s.bounds("popup-menu:tabs.sleepingTabs").expect("menu");
     s.click_at(point(item.center().x, item.bottom() - px(14.)));
     let cfg = s.cfg();
-    assert!(cfg.fade_unloaded_tabs && !cfg.strike_sleeping_tabs);
-    assert_eq!(crate::settings::panes::sleeping_look(&cfg), "fade");
+    assert!(!cfg.fade_unloaded_tabs && cfg.fade_sleeping_icons && cfg.strike_sleeping_tabs);
+    assert_eq!(crate::settings::panes::sleeping_look(&cfg), "both");
     assert!(!s.has("popup-menu:tabs.sleepingTabs"));
     s.reveal("tabs.buttons");
     s.click("check:showClearButton");

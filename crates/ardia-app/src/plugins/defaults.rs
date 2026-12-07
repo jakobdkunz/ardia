@@ -133,6 +133,14 @@ pub const CONFIG_SETTING_KEYS: &[&str] = &[
     "liveFolderIcon",
     "readerTextSize",
     "readerFont",
+    "fadeSleepingIcons",
+    "switchToOpenTabs",
+    "trailingSpaceSearches",
+    "openDownloadsOnStart",
+    "copyUrlButton",
+    "commandBarSiteButton",
+    "simpleTabHoverMenu",
+    "commandBarWidth",
 ];
 
 pub type Applied = BTreeMap<String, AppliedStep>;

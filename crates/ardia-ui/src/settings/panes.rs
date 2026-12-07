@@ -225,10 +225,15 @@ fn top_tabs(state: &ardia_state::BrowserState) -> bool {
 }
 
 pub fn sleeping_look(settings: &Settings) -> &'static str {
-    match (settings.fade_unloaded_tabs, settings.strike_sleeping_tabs) {
-        (true, _) => "fade",
-        (false, true) => "strike",
-        (false, false) => "normal",
+    match (
+        settings.fade_unloaded_tabs,
+        settings.fade_sleeping_icons,
+        settings.strike_sleeping_tabs,
+    ) {
+        (true, _, _) | (false, true, true) => "both",
+        (false, true, false) => "icon",
+        (false, false, true) => "strike",
+        (false, false, false) => "normal",
     }
 }
 
@@ -1853,6 +1858,29 @@ fn glass_tint(view: &SettingsWindowView) -> AnyElement {
     })
 }
 
+fn command_bar_width(view: &SettingsWindowView) -> AnyElement {
+    use ardia_state::settings::{COMMAND_BAR_WIDTH_MAX, COMMAND_BAR_WIDTH_MIN};
+    let span = COMMAND_BAR_WIDTH_MAX - COMMAND_BAR_WIDTH_MIN;
+    let chosen = view.state.settings.command_bar_width;
+    let value = chosen.unwrap_or(COMMAND_BAR_WIDTH_MIN);
+    let reset = chosen.map(|_| set("commandBarWidth", Value::Null));
+    let label = match chosen {
+        Some(width) => format!("{width:.0} pt"),
+        None => "Default".to_owned(),
+    };
+    amount_slider(
+        view,
+        "commandBarWidth",
+        ((value - COMMAND_BAR_WIDTH_MIN) / span).clamp(0.0, 1.0) as f32,
+        label,
+        reset,
+        move |fraction| {
+            let width = COMMAND_BAR_WIDTH_MIN + f64::from(fraction) * span;
+            set("commandBarWidth", (width / 10.0).round() * 10.0)
+        },
+    )
+}
+
 fn tab_corners(view: &SettingsWindowView) -> AnyElement {
     use ardia_state::settings::TAB_CORNERS_MAX;
     let in_force = TAB_CORNERS_DEFAULT;
@@ -3093,12 +3121,13 @@ fn custom_control(view: &SettingsWindowView, row: &'static Row, which: Custom) -
             150.,
             false,
             |value| {
-                let fade = value == "fade";
-                let strike = value == "strike";
+                let icon = value == "icon" || value == "both";
+                let title = value == "strike" || value == "both";
                 vec![patch(
                     SettingsPatch::new()
-                        .set("fadeUnloadedTabs", fade)
-                        .set("strikeSleepingTabs", strike),
+                        .set("fadeUnloadedTabs", false)
+                        .set("fadeSleepingIcons", icon)
+                        .set("strikeSleepingTabs", title),
                 )]
             },
         ),
@@ -3135,11 +3164,13 @@ fn custom_control(view: &SettingsWindowView, row: &'static Row, which: Custom) -
             };
             choice_popup(view, id, &current, owned(options), 190., false, |value| {
                 let next = SettingsPatch::new().set("newTabPosition", value.to_owned());
-                vec![patch(if value == "nextToCurrent" {
-                    next
-                } else {
-                    next.set("newTabButtonPosition", value.to_owned())
-                })]
+                vec![patch(
+                    if value == "nextToCurrent" || value == "aboveCurrent" {
+                        next
+                    } else {
+                        next.set("newTabButtonPosition", value.to_owned())
+                    },
+                )]
             })
         }
         Custom::LinksInLittleArdia => setting_toggle(view, "openLinksInLittleArdia"),
@@ -3232,6 +3263,7 @@ fn custom_control(view: &SettingsWindowView, row: &'static Row, which: Custom) -
             |value| vec![patch(full_screen_patch(value))],
         ),
         Custom::TabCorners => tab_corners(view),
+        Custom::CommandBarWidth => command_bar_width(view),
         Custom::CtrlTab => PushButton::new("ctrl-tab-choose", "Choose…", &view.look.p)
             .on_click(view.emit.click(Msg::Command(SharedString::new_static(
                 "settings:reveal:appearance.ctrlTab",

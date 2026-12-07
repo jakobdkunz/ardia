@@ -1,0 +1,54 @@
+name: Custom build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: custom-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Ardia.app (macOS, release)
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Xcode
+        run: |
+          latest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$latest" ]; then sudo xcode-select -s "$latest/Contents/Developer"; fi
+          xcodebuild -version
+      - name: Metal toolchain
+        run: scripts/ci/metal-toolchain.sh
+      - name: Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+            ~/Library/Caches/ardia-engines
+          key: custom-build-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'engine/**') }}
+          restore-keys: custom-build-
+      - name: Build
+        run: scripts/build-gpui-macos.sh --release --out "$RUNNER_TEMP/app"
+      - name: Package
+        run: ditto -c -k --keepParent "$RUNNER_TEMP/app/Ardia.app" "$RUNNER_TEMP/Ardia.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ardia-${{ github.sha }}
+          path: ${{ runner.temp }}/Ardia.zip
+          retention-days: 30

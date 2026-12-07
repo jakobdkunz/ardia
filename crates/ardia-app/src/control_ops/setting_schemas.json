@@ -251,7 +251,8 @@
    "enum": [
     "top",
     "bottom",
-    "nextToCurrent"
+    "nextToCurrent",
+    "aboveCurrent"
    ]
   },
   "default": "bottom",
@@ -1729,6 +1730,83 @@
    ]
   },
   "default": "serif",
+  "writable": true,
+  "synced": true
+ },
+ {
+  "key": "fadeSleepingIcons",
+  "schema": {
+   "type": "boolean"
+  },
+  "default": false,
+  "writable": true,
+  "synced": true
+ },
+ {
+  "key": "switchToOpenTabs",
+  "schema": {
+   "type": "boolean"
+  },
+  "default": false,
+  "writable": true,
+  "synced": true
+ },
+ {
+  "key": "trailingSpaceSearches",
+  "schema": {
+   "type": "boolean"
+  },
+  "default": true,
+  "writable": true,
+  "synced": true
+ },
+ {
+  "key": "openDownloadsOnStart",
+  "schema": {
+   "type": "boolean"
+  },
+  "default": false,
+  "writable": true,
+  "synced": true
+ },
+ {
+  "key": "copyUrlButton",
+  "schema": {
+   "type": "boolean"
+  },
+  "default": false,
+  "writable": true,
+  "synced": true
+ },
+ {
+  "key": "commandBarSiteButton",
+  "schema": {
+   "type": "boolean"
+  },
+  "default": true,
+  "writable": true,
+  "synced": true
+ },
+ {
+  "key": "commandBarWidth",
+  "schema": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "minimum": 350,
+   "maximum": 1200
+  },
+  "default": null,
+  "writable": true,
+  "synced": true
+ },
+ {
+  "key": "simpleTabHoverMenu",
+  "schema": {
+   "type": "boolean"
+  },
+  "default": false,
   "writable": true,
   "synced": true
  }

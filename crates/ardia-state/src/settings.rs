@@ -15,7 +15,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-string_enum!(NewTabPosition { Top = "top", Bottom = "bottom", NextToCurrent = "nextToCurrent" } default Bottom);
+string_enum!(NewTabPosition { Top = "top", Bottom = "bottom", NextToCurrent = "nextToCurrent", AboveCurrent = "aboveCurrent" } default Bottom);
 string_enum!(Placement { Top = "top", Bottom = "bottom" } default Bottom);
 string_enum!(TabStripMode { Classic = "classic", Simple = "simple", Genius = "genius" } default Simple);
 string_enum!(NewTabOpens { Page = "page", CommandBar = "commandBar" } default Page);
@@ -221,6 +221,13 @@ pub fn valid_default_page_zoom(v: &f64) -> bool {
 )]
 fn page_frame(v: &f64) -> bool {
     v.fract() == 0.0 && (f64::from(PAGE_FRAME_MIN)..=f64::from(PAGE_FRAME_MAX)).contains(v)
+}
+
+pub const COMMAND_BAR_WIDTH_MIN: f64 = 350.0;
+pub const COMMAND_BAR_WIDTH_MAX: f64 = 1200.0;
+
+fn command_bar_width(v: &Option<f64>) -> bool {
+    v.is_none_or(|v| v.is_finite() && (COMMAND_BAR_WIDTH_MIN..=COMMAND_BAR_WIDTH_MAX).contains(&v))
 }
 
 fn tab_corners(v: &Option<f64>) -> bool {
@@ -493,6 +500,14 @@ settings! {
     omnibox_providers: "omniboxProviders" => Value = empty_array(), providers, false;
     reader_text_size: "readerTextSize" => ReaderTextSize = ReaderTextSize::Medium, any, true;
     reader_font: "readerFont" => ReaderFont = ReaderFont::Serif, any, true;
+    fade_sleeping_icons: "fadeSleepingIcons" => bool = false, any, true;
+    switch_to_open_tabs: "switchToOpenTabs" => bool = false, any, true;
+    trailing_space_searches: "trailingSpaceSearches" => bool = true, any, true;
+    open_downloads_on_start: "openDownloadsOnStart" => bool = false, any, true;
+    copy_url_button: "copyUrlButton" => bool = false, any, true;
+    command_bar_site_button: "commandBarSiteButton" => bool = true, any, true;
+    command_bar_width: "commandBarWidth" => Option<f64> = None, command_bar_width, true;
+    simple_tab_hover_menu: "simpleTabHoverMenu" => bool = false, any, true;
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -900,7 +915,7 @@ mod tests {
         keys.dedup();
         assert_eq!(keys.len(), SETTINGS.len());
         assert_eq!(Settings::from_value(Some(&Value::Object(fields))), defaults);
-        assert_eq!(SETTINGS.len(), 143);
+        assert_eq!(SETTINGS.len(), 151);
         assert_eq!(SETTINGS.iter().filter(|s| !s.config_file).count(), 18);
     }
 

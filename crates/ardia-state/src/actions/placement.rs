@@ -266,6 +266,18 @@ impl Tx<'_> {
             .map_or(w.tab_ids.len(), |i| i + 1)
     }
 
+    pub(super) fn before_panes(&self, w: &BrowserWindow, tab: &TabId) -> usize {
+        let panes = self
+            .s
+            .split_of(tab.as_str())
+            .map_or_else(|| vec![tab.clone()], |s| s.tab_ids());
+        panes
+            .iter()
+            .filter_map(|p| w.tab_ids.iter().position(|t| t == p))
+            .min()
+            .unwrap_or(w.tab_ids.len())
+    }
+
     pub(super) fn after_panes_in_section(&self, w: &BrowserWindow, tab: &TabId) -> usize {
         let rank = self.lane_of(tab);
         let panes = self
@@ -328,6 +340,16 @@ impl Tx<'_> {
                 {
                     Some(active) if !self.s.in_pinned_container(active.id.as_str()) => {
                         self.after_panes(w, &active.id)
+                    }
+                    _ => self.first_regular(w, &tab.profile_id),
+                },
+                NewTabPosition::AboveCurrent => match w
+                    .active_tab_ids
+                    .get(&tab.profile_id)
+                    .and_then(|a| self.s.tabs.get(a))
+                {
+                    Some(active) if !self.s.in_pinned_container(active.id.as_str()) => {
+                        self.before_panes(w, &active.id)
                     }
                     _ => self.first_regular(w, &tab.profile_id),
                 },

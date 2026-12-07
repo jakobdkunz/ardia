@@ -586,7 +586,7 @@ fn page_button(bar: &Bar, tab: &Tab) -> AnyElement {
             .chain([Msg::command(command)])
             .collect::<Vec<_>>()
     };
-    if c.state.settings.show_bookmarks {
+    if c.state.settings.show_bookmarks && !c.state.settings.copy_url_button {
         let bookmarked = crate::bookmarks_bar::tab_is_bookmarked(c.state, tab);
         bar.field(
             "url-bookmark",

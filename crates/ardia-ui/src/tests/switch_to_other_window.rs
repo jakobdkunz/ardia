@@ -57,6 +57,13 @@ fn raised(browser: &Browser) -> Vec<WindowId> {
 #[gpui::test]
 fn switch_to_tab_in_another_window_brings_that_window_forward(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
+    browser.act(
+        cx,
+        ardia_state::Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new().set("switchToOpenTabs", true),
+            from_sync: false,
+        },
+    );
     let (other, x) = other_window_with(&browser, cx, "https://x.example/");
     let blank = bar_into_blank(&browser, cx);
     browser.typed(cx, "x.example");
@@ -89,6 +96,13 @@ fn switch_to_tab_in_another_window_brings_that_window_forward(cx: &mut TestAppCo
 #[gpui::test]
 fn switch_to_tab_in_the_same_window_raises_nothing(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
+    browser.act(
+        cx,
+        ardia_state::Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new().set("switchToOpenTabs", true),
+            from_sync: false,
+        },
+    );
     let here = browser.new_tab(cx, "https://here.example/");
     bar_into_blank(&browser, cx);
     browser.typed(cx, "here.example");
@@ -101,6 +115,13 @@ fn switch_to_tab_in_the_same_window_raises_nothing(cx: &mut TestAppContext) {
 #[gpui::test]
 fn picking_a_tab_from_sidebar_search_in_another_window_brings_it_forward(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
+    browser.act(
+        cx,
+        ardia_state::Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new().set("switchToOpenTabs", true),
+            from_sync: false,
+        },
+    );
     let (other, x) = other_window_with(&browser, cx, "https://x.example/");
     browser
         .handle
