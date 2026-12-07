@@ -2334,6 +2334,7 @@ mod platform {
     const AUTOMATIC_CHECKS_KEY: &str = "SUEnableAutomaticChecks";
     const AUTOMATIC_DOWNLOADS_KEY: &str = "SUAutomaticallyUpdate";
     const LAST_CHECK_MS_KEY: &str = "ACUpdateLastCheckMs";
+    const INSTALL_RETRY_AFTER: Duration = Duration::from_secs(60);
 
     struct Attached {
         coordinator: Weak<AppCoordinator>,
@@ -2434,7 +2435,9 @@ mod platform {
         super::channel_of_version(&crate::cli::current_app_version())
     }
     pub fn info_string(key: &str) -> Option<String> {
-        if data_dir().is_none() || install().is_none() {
+        let refused_override = super::Updater::feed_override()
+            .is_some_and(|feed| !ardia_update_core::is_valid_windows_published_under(&feed));
+        if refused_override || data_dir().is_none() || install().is_none() {
             return None;
         }
         match key {
@@ -2619,6 +2622,9 @@ mod platform {
                 if let Some(coordinator) = attached_coordinator().upgrade() {
                     coordinator.request_quit();
                 }
+                later(INSTALL_RETRY_AFTER, || {
+                    INSTALLING.with(|installing| installing.set(false))
+                });
             }
             Err(failure) => {
                 INSTALLING.with(|installing| installing.set(false));
@@ -2700,8 +2706,10 @@ mod platform {
                 });
             if started {
                 ardia_telemetry::counts::count("windows_update_checks");
-            } else {
+            } else if self.backend.busy() {
                 log::info!("[updater] a Windows update check is already running");
+            } else {
+                note_later(SwitchEvent::Finished { failed: true });
             }
         }
     }
@@ -3151,7 +3159,7 @@ mod tests {
             offer: offer.clone(),
             path: data.path().join("Updates").join("Ardia-Setup-7400.exe"),
         };
-        platform::deliver(&backend, NIGHTLY, Session::Found(offer.clone()), false);
+        platform::deliver(&backend, NIGHTLY, Session::Found(offer), false);
         assert_eq!(
             pending_update(),
             Some(PendingUpdate {

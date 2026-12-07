@@ -167,14 +167,18 @@ fi
 windows_nightly_feed=()
 live_windows="$work/live-windows"
 mkdir -p "$live_windows"
+live_assets="$(gh release view "$stable_tag" -R "$REPO" --json assets -q '.assets[].name')" \
+  || die "couldn't list $stable_tag's assets, so the live Windows feeds can't be compared"
 for name in windows-update-stable.json windows-update-nightly.json; do
   for file in "$name" "$name.sig"; do
-    gh release download "$stable_tag" -R "$REPO" -p "$file" -D "$live_windows" --clobber 2>/dev/null || rm -f "$live_windows/$file"
+    grep -qx "$file" <<<"$live_assets" || continue
+    gh release download "$stable_tag" -R "$REPO" -p "$file" -D "$live_windows" --clobber \
+      || die "$stable_tag lists $file but it wouldn't download: replacing it blind could move installed Windows apps to an older build"
   done
 done
 live_windows_build() {
   [ -f "$live_windows/$1" ] && [ -f "$live_windows/$1.sig" ] || { echo 0; return; }
-  windows_feed_field "$live_windows/$1" build || echo 0
+  windows_feed_field "$live_windows/$1" build || die "$stable_tag's $1 doesn't read"
 }
 if [ "$channel" = stable ]; then
   for name in windows-update-stable.json windows-update-nightly.json; do

@@ -574,16 +574,20 @@ is already at or past it. A stable without Windows files carries both live feeds
 Report whether both feeds moved.
 
 When `windows-sign` failed, the release ships without the feed and installed apps keep offering the build before it.
-Sign it by hand from the run's `windows-release-*` artifacts and upload it:
+Sign it by hand from the run's `windows-release-*` artifacts (each downloads into its own folder) and upload it:
 
 ```bash
-gh run download <run id> -R ardia-browser/ardia -p 'windows-release-*' -D /tmp/win --merge-multiple
+gh run download <run id> -R ardia-browser/ardia -p 'windows-release-*' -D /tmp/win-artifacts
+mkdir -p /tmp/win && cp /tmp/win-artifacts/windows-release-*/* /tmp/win/
 node scripts/windows/sign-update.mjs --release-dir /tmp/win --version <version> --key <pem> --verify-bin packages/core-rs/target/release/ardia-update-verify
-cp /tmp/win/windows-update.json /tmp/win/windows-update-nightly.json && cp /tmp/win/windows-update.json.sig /tmp/win/windows-update-nightly.json.sig
-gh release upload "$(gh release view -R ardia-browser/ardia --json tagName -q .tagName)" -R ardia-browser/ardia --clobber /tmp/win/windows-update-nightly.json /tmp/win/windows-update-nightly.json.sig
+tag="$(gh release view -R ardia-browser/ardia --json tagName -q .tagName)"
+gh release download "$tag" -R ardia-browser/ardia -p windows-update-nightly.json -O - | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["build"])'
 ```
 
-For a stable, upload the same pair under `windows-update-stable.json` too.
+Compare that live nightly build with `/tmp/win/windows-update.json`'s, and upload a pair only over a lower build, as
+`publish.sh` would: copy `windows-update.json` and its `.sig` to `windows-update-nightly.json` (and, for a stable, to
+`windows-update-stable.json`) and `gh release upload "$tag" -R ardia-browser/ardia --clobber` each pair. Hold the
+publish lock meanwhile (`publish-lock.sh`), so no publish moves the feeds under you.
 
 ## 6. Deploy the site
 
