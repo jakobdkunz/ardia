@@ -570,7 +570,8 @@ on the latest stable release, where installed GPUI Windows apps read it
 (`releases/latest/download/windows-update-<channel>.json` and its `.sig`, `crates/ardia-app/src/windows_updates.rs`):
 a stable attaches it as `windows-update-stable.json` and `windows-update-nightly.json` (keeping the live nightly feed
 instead when its build is newer), a nightly uploads it over `windows-update-nightly.json` unless the live one's build
-is already at or past it. Report whether both feeds moved.
+is already at or past it. A stable without Windows files carries both live feeds over, so `latest` never loses them.
+Report whether both feeds moved.
 
 When `windows-sign` failed, the release ships without the feed and installed apps keep offering the build before it.
 Sign it by hand from the run's `windows-release-*` artifacts and upload it:

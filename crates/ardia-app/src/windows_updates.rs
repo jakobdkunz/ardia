@@ -450,7 +450,7 @@ pub fn run_session(
 #[derive(Default)]
 struct Shared {
     running: bool,
-    ready: Option<Ready>,
+    ready: Option<(UpdateChannel, Ready)>,
 }
 
 #[derive(Clone)]
@@ -482,8 +482,13 @@ impl Backend {
         self.shared.lock().running
     }
 
-    pub fn ready(&self) -> Option<Ready> {
-        self.shared.lock().ready.clone()
+    pub fn ready(&self, channel: UpdateChannel) -> Option<Ready> {
+        self.shared
+            .lock()
+            .ready
+            .as_ref()
+            .filter(|(from, _)| *from == channel)
+            .map(|(_, ready)| ready.clone())
     }
 
     pub fn forget_ready(&self) {
@@ -522,14 +527,12 @@ impl Backend {
                     let mut shared = me.shared.lock();
                     shared.running = false;
                     match &session {
-                        Session::Ready(ready) => shared.ready = Some(ready.clone()),
+                        Session::Ready(ready) => shared.ready = Some((channel, ready.clone())),
                         Session::UpToDate => shared.ready = None,
                         Session::Found(offer) => {
-                            if shared
-                                .ready
-                                .as_ref()
-                                .is_some_and(|ready| ready.offer.build != offer.build)
-                            {
+                            if shared.ready.as_ref().is_some_and(|(from, ready)| {
+                                *from != channel || ready.offer.build != offer.build
+                            }) {
                                 shared.ready = None;
                             }
                         }
@@ -1013,7 +1016,17 @@ mod tests {
         let session = done_rx.recv_timeout(Duration::from_secs(10)).unwrap();
         assert!(matches!(session, Session::Ready(_)));
         assert!(!backend.busy());
-        assert_eq!(backend.ready().map(|ready| ready.offer.build), Some(7400));
+        assert_eq!(
+            backend
+                .ready(UpdateChannel::Nightly)
+                .map(|ready| ready.offer.build),
+            Some(7400)
+        );
+        assert_eq!(
+            backend.ready(UpdateChannel::Stable),
+            None,
+            "a nightly download is never offered on Stable"
+        );
     }
 
     #[test]

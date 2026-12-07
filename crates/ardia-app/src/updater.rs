@@ -2316,7 +2316,7 @@ mod platform {
 
 #[cfg(target_os = "windows")]
 mod platform {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::path::PathBuf;
     use std::sync::{Arc, Weak};
     use std::time::Duration;
@@ -2344,6 +2344,8 @@ mod platform {
         static ATTACHED: RefCell<Option<Attached>> = const { RefCell::new(None) };
         static PREFS: RefCell<Option<Prefs>> = const { RefCell::new(None) };
         static INSTALL: RefCell<Option<Option<Install>>> = const { RefCell::new(None) };
+        static OFFERED: Cell<Option<super::UpdateChannel>> = const { Cell::new(None) };
+        static INSTALLING: Cell<bool> = const { Cell::new(false) };
     }
 
     pub fn attach(coordinator: &Arc<AppCoordinator>) {
@@ -2493,37 +2495,78 @@ mod platform {
         super::staged_checked(build, channel, generation, Ok(None))
     }
 
-    pub fn deliver(backend: &Backend, session: Session, install_after: bool) {
+    fn offer(channel: super::UpdateChannel, update: PendingUpdate) {
+        OFFERED.with(|offered| offered.set(Some(channel)));
+        set_pending(Some(update));
+    }
+
+    fn drop_offer() {
+        OFFERED.with(|offered| offered.set(None));
+        set_pending(None);
+    }
+
+    fn drop_offer_from_another_channel(current: super::UpdateChannel) {
+        if OFFERED
+            .with(Cell::get)
+            .is_some_and(|channel| channel != current)
+        {
+            drop_offer();
+        }
+    }
+
+    pub fn deliver(
+        backend: &Backend,
+        channel: super::UpdateChannel,
+        session: Session,
+        install_after: bool,
+    ) {
+        let current = current_channel();
+        drop_offer_from_another_channel(current);
+        if channel != current {
+            log::info!(
+                "[updater] dropped a {} check's result after the switch to {}",
+                super::channel_name(channel),
+                super::channel_name(current)
+            );
+            note_later(SwitchEvent::Finished { failed: false });
+            return settle_now();
+        }
         match session {
             Session::UpToDate => {
-                set_pending(None);
+                drop_offer();
                 note_later(SwitchEvent::NotFound {
                     newer_than_latest: false,
                 });
                 note_later(SwitchEvent::Finished { failed: false });
             }
-            Session::Found(offer) => {
-                let shown = display_version(&offer.version);
-                set_pending(Some(PendingUpdate {
-                    version: shown.clone(),
-                    downloaded: backend
-                        .ready()
-                        .is_some_and(|ready| ready.offer.build == offer.build),
-                }));
+            Session::Found(offer_found) => {
+                let shown = display_version(&offer_found.version);
+                offer(
+                    channel,
+                    PendingUpdate {
+                        version: shown.clone(),
+                        downloaded: backend
+                            .ready(channel)
+                            .is_some_and(|ready| ready.offer.build == offer_found.build),
+                    },
+                );
                 note_later(SwitchEvent::Found(shown));
                 note_later(SwitchEvent::Finished { failed: false });
             }
             Session::Ready(ready) => {
                 ardia_telemetry::counts::count("windows_update_downloads");
                 let shown = display_version(&ready.offer.version);
-                set_pending(Some(PendingUpdate {
-                    version: shown.clone(),
-                    downloaded: true,
-                }));
+                offer(
+                    channel,
+                    PendingUpdate {
+                        version: shown.clone(),
+                        downloaded: true,
+                    },
+                );
                 note_later(SwitchEvent::Found(shown));
                 note_later(SwitchEvent::Finished { failed: false });
                 if install_after {
-                    install_ready(backend, &ready);
+                    install_ready(backend, ready);
                 }
             }
             Session::Failed(failure) => {
@@ -2542,8 +2585,30 @@ mod platform {
         settle_now();
     }
 
-    fn install_ready(backend: &Backend, ready: &Ready) {
-        match updates::launch(ready) {
+    fn install_ready(backend: &Backend, ready: Ready) {
+        if INSTALLING.with(|installing| installing.replace(true)) {
+            return;
+        }
+        let backend = backend.clone();
+        let coordinator = attached_coordinator();
+        let started = crate::counted::thread_under(
+            "windows-update-install",
+            crate::counted::token(),
+            move || {
+                let launched = updates::launch(&ready);
+                later_on(&coordinator, Duration::ZERO, move || {
+                    installed(&backend, &ready, launched)
+                });
+            },
+        );
+        if let Err(problem) = started {
+            INSTALLING.with(|installing| installing.set(false));
+            log::warn!("[updater] couldn't start the Windows update install: {problem}");
+        }
+    }
+
+    fn installed(backend: &Backend, ready: &Ready, launched: Result<(), updates::Failure>) {
+        match launched {
             Ok(()) => {
                 ardia_telemetry::counts::count("windows_update_installs");
                 log::info!(
@@ -2552,19 +2617,18 @@ mod platform {
                     ready.offer.build
                 );
                 if let Some(coordinator) = attached_coordinator().upgrade() {
-                    coordinator.post_under(crate::counted::token(), |coordinator| {
-                        coordinator.request_quit()
-                    });
+                    coordinator.request_quit();
                 }
             }
             Err(failure) => {
+                INSTALLING.with(|installing| installing.set(false));
                 ardia_telemetry::counts::count("windows_update_install_failures");
                 log::warn!(
                     "[updater] the Windows update didn't install: {}",
                     failure.describe()
                 );
                 backend.forget_ready();
-                set_pending(None);
+                drop_offer();
             }
         }
     }
@@ -2601,6 +2665,7 @@ mod platform {
             default_string(LAST_CHECK_MS_KEY).and_then(|ms| ms.parse().ok())
         }
         pub fn check(&self) {
+            drop_offer_from_another_channel(current_channel());
             note_later(SwitchEvent::Switched(current_channel()));
             note_later(SwitchEvent::Started);
             self.begin(true, false);
@@ -2612,8 +2677,10 @@ mod platform {
             Some(self.backend.feed_url(current_channel()))
         }
         pub fn install(&self) -> bool {
-            match self.backend.ready() {
-                Some(ready) => install_ready(&self.backend, &ready),
+            let channel = current_channel();
+            drop_offer_from_another_channel(channel);
+            match self.backend.ready(channel) {
+                Some(ready) => install_ready(&self.backend, ready),
                 None => self.begin(true, true),
             }
             true
@@ -2622,12 +2689,13 @@ mod platform {
         fn begin(&self, fetch_installer: bool, install_after: bool) {
             let backend = self.backend.clone();
             let coordinator = attached_coordinator();
+            let channel = current_channel();
             let started = self
                 .backend
-                .begin(current_channel(), fetch_installer, move |session| {
+                .begin(channel, fetch_installer, move |session| {
                     later_on(&coordinator, Duration::ZERO, move || {
                         set_default_integer(LAST_CHECK_MS_KEY, now_secs().saturating_mul(1000));
-                        deliver(&backend, session, install_after);
+                        deliver(&backend, channel, session, install_after);
                     });
                 });
             if started {
@@ -3078,7 +3146,12 @@ mod tests {
             sha256: [0; 32],
             bytes: 1,
         };
-        platform::deliver(&backend, Session::Found(offer.clone()), false);
+        CHANNEL.with(|current| current.set(NIGHTLY));
+        let ready = Ready {
+            offer: offer.clone(),
+            path: data.path().join("Updates").join("Ardia-Setup-7400.exe"),
+        };
+        platform::deliver(&backend, NIGHTLY, Session::Found(offer.clone()), false);
         assert_eq!(
             pending_update(),
             Some(PendingUpdate {
@@ -3086,14 +3159,7 @@ mod tests {
                 downloaded: false,
             })
         );
-        platform::deliver(
-            &backend,
-            Session::Ready(Ready {
-                offer,
-                path: data.path().join("Updates").join("Ardia-Setup-7400.exe"),
-            }),
-            false,
-        );
+        platform::deliver(&backend, NIGHTLY, Session::Ready(ready.clone()), false);
         assert_eq!(
             pending_update(),
             Some(PendingUpdate {
@@ -3101,8 +3167,28 @@ mod tests {
                 downloaded: true,
             })
         );
-        platform::deliver(&backend, Session::UpToDate, false);
+        platform::deliver(&backend, NIGHTLY, Session::UpToDate, false);
         assert_eq!(pending_update(), None);
+
+        platform::deliver(&backend, NIGHTLY, Session::Ready(ready.clone()), false);
+        CHANNEL.with(|current| current.set(STABLE));
+        platform::deliver(
+            &backend,
+            STABLE,
+            Session::Failed(crate::windows_updates::Failure::Status(503)),
+            false,
+        );
+        assert_eq!(
+            pending_update(),
+            None,
+            "a nightly offered before the switch to Stable is gone even when Stable's check fails"
+        );
+        platform::deliver(&backend, NIGHTLY, Session::Ready(ready), false);
+        assert_eq!(
+            pending_update(),
+            None,
+            "a nightly check that finishes after the switch to Stable offers nothing"
+        );
         NOTED.with(|noted| noted.borrow_mut().clear());
         platform::attach_for_test(None, None);
     }

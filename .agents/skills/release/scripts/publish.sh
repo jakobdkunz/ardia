@@ -165,29 +165,39 @@ if [ "$channel" = stable ]; then
 fi
 
 windows_nightly_feed=()
-if [ -n "$windows_feed_build" ]; then
-  for name in windows-update-stable.json windows-update-nightly.json; do
-    cp "$windows/windows-update.json" "$work/$name"
-    cp "$windows/windows-update.json.sig" "$work/$name.sig"
+live_windows="$work/live-windows"
+mkdir -p "$live_windows"
+for name in windows-update-stable.json windows-update-nightly.json; do
+  for file in "$name" "$name.sig"; do
+    gh release download "$stable_tag" -R "$REPO" -p "$file" -D "$live_windows" --clobber 2>/dev/null || rm -f "$live_windows/$file"
   done
-  live_windows="$work/live-windows"
-  mkdir -p "$live_windows"
-  live_windows_build=0
-  if gh release download "$stable_tag" -R "$REPO" -p windows-update-nightly.json -p windows-update-nightly.json.sig -D "$live_windows" --clobber 2>/dev/null \
-    && [ -f "$live_windows/windows-update-nightly.json.sig" ]; then
-    live_windows_build="$(windows_feed_field "$live_windows/windows-update-nightly.json" build || echo 0)"
-  fi
-  if [ "$channel" = stable ]; then
-    assets+=("$work/windows-update-stable.json" "$work/windows-update-stable.json.sig")
-    if [ "$live_windows_build" -gt "$windows_feed_build" ]; then
-      cp "$live_windows/windows-update-nightly.json" "$live_windows/windows-update-nightly.json.sig" "$work/"
-      echo "note: the live Windows nightly feed (build $live_windows_build) is newer than $version (build $windows_feed_build), so it carries over"
+done
+live_windows_build() {
+  [ -f "$live_windows/$1" ] && [ -f "$live_windows/$1.sig" ] || { echo 0; return; }
+  windows_feed_field "$live_windows/$1" build || echo 0
+}
+if [ "$channel" = stable ]; then
+  for name in windows-update-stable.json windows-update-nightly.json; do
+    live_build="$(live_windows_build "$name")"
+    if [ -n "$windows_feed_build" ] && { [ "$name" = windows-update-stable.json ] || [ "$live_build" -le "$windows_feed_build" ]; }; then
+      cp "$windows/windows-update.json" "$work/$name"
+      cp "$windows/windows-update.json.sig" "$work/$name.sig"
+    elif [ "$live_build" -gt 0 ]; then
+      cp "$live_windows/$name" "$live_windows/$name.sig" "$work/"
+      echo "note: the live $name (build $live_build) carries over to $version"
+    else
+      continue
     fi
-    assets+=("$work/windows-update-nightly.json" "$work/windows-update-nightly.json.sig")
-    echo "PASS  the Windows stable and nightly feeds join the release"
-  elif [ "$live_windows_build" -ge "$windows_feed_build" ]; then
-    echo "note: the live Windows nightly feed (build $live_windows_build) is at or past $version (build $windows_feed_build), so it stays"
+    assets+=("$work/$name" "$work/$name.sig")
+    echo "PASS  $name joins the release"
+  done
+elif [ -n "$windows_feed_build" ]; then
+  live_build="$(live_windows_build windows-update-nightly.json)"
+  if [ "$live_build" -ge "$windows_feed_build" ]; then
+    echo "note: the live Windows nightly feed (build $live_build) is at or past $version (build $windows_feed_build), so it stays"
   else
+    cp "$windows/windows-update.json" "$work/windows-update-nightly.json"
+    cp "$windows/windows-update.json.sig" "$work/windows-update-nightly.json.sig"
     windows_nightly_feed=("$work/windows-update-nightly.json" "$work/windows-update-nightly.json.sig")
   fi
 fi
