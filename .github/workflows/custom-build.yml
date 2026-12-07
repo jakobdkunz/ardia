@@ -3,37 +3,71 @@ name: Custom build
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 9 * * *"
   workflow_dispatch:
 
 concurrency:
-  group: custom-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: custom-build
+  cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
 
 jobs:
   app:
     name: Ardia.app (macOS, release)
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
       CARGO_TERM_COLOR: never
       CARGO_INCREMENTAL: "0"
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
+          fetch-depth: 0
+      - name: Follow upstream
+        id: sync
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/ardia-browser/ardia.git
+          before="$(git rev-parse HEAD)"
+          scripts/custom/update.sh
+          if [ "$(git rev-parse HEAD)" != "$before" ]; then
+            git push --force-with-lease="main:$before" origin main
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Keep upstream workflows off
+        run: |
+          gh workflow list --all --json id,name,state \
+            --jq '.[] | select(.state == "active" and .name != "Custom build") | .id' |
+            while read -r id; do gh workflow disable "$id"; done
       - name: Xcode
+        if: steps.sync.outputs.build == 'true'
         run: |
           latest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
           if [ -n "$latest" ]; then sudo xcode-select -s "$latest/Contents/Developer"; fi
           xcodebuild -version
       - name: Metal toolchain
+        if: steps.sync.outputs.build == 'true'
         run: scripts/ci/metal-toolchain.sh
       - name: Rust toolchain
+        if: steps.sync.outputs.build == 'true'
         run: rustup show active-toolchain || rustup toolchain install
       - uses: actions/cache@v4
+        if: steps.sync.outputs.build == 'true'
         with:
           path: |
             ~/.cargo/registry/index
@@ -44,11 +78,58 @@ jobs:
           key: custom-build-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'engine/**') }}
           restore-keys: custom-build-
       - name: Build
+        if: steps.sync.outputs.build == 'true'
         run: scripts/build-gpui-macos.sh --release --out "$RUNNER_TEMP/app"
+      - name: Signing identity
+        if: steps.sync.outputs.build == 'true'
+        env:
+          CODESIGN_P12_BASE64: ${{ secrets.CODESIGN_P12_BASE64 }}
+          CODESIGN_P12_PASSWORD: ${{ secrets.CODESIGN_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$CODESIGN_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$CODESIGN_P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          echo "SIGN_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
       - name: Package
-        run: ditto -c -k --keepParent "$RUNNER_TEMP/app/Ardia.app" "$RUNNER_TEMP/Ardia.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Ardia-${{ github.sha }}
-          path: ${{ runner.temp }}/Ardia.zip
-          retention-days: 30
+        if: steps.sync.outputs.build == 'true'
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          build="$(date -u +%Y%m%d%H%M)"
+          echo "BUILD=$build" >> "$GITHUB_ENV"
+          key="$RUNNER_TEMP/sparkle.key"
+          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" > "$key"
+          BUILD="$build" \
+          FEED_URL="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/appcast.xml" \
+          DOWNLOAD_PREFIX="https://github.com/$GITHUB_REPOSITORY/releases/download/build-$build/" \
+          SIGN_IDENTITY="Ardia Custom Signing" \
+          SPARKLE_KEY_FILE="$key" \
+            scripts/custom/package.sh "$RUNNER_TEMP/app/Ardia.app" "$RUNNER_TEMP/dist"
+          rm "$key"
+      - name: Release
+        if: steps.sync.outputs.build == 'true'
+        run: |
+          git fetch -q https://github.com/ardia-browser/ardia.git main
+          base="$(git merge-base HEAD FETCH_HEAD)"
+          {
+            echo "Built from $(git rev-parse --short HEAD): $(git log -1 --format=%s)"
+            echo
+            echo "Upstream Ardia: $(git log -1 --format='%h %cd %s' --date=short "$base")"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "build-$BUILD" \
+            "$RUNNER_TEMP/dist/Ardia-$BUILD.zip" "$RUNNER_TEMP/dist/appcast.xml" \
+            --target "$(git rev-parse HEAD)" --title "Ardia Custom $BUILD" \
+            --notes-file "$RUNNER_TEMP/notes.md" --latest
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+            while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
+      - name: Forget signing identity
+        if: always()
+        run: |
+          if [ -n "${SIGN_KEYCHAIN:-}" ]; then security delete-keychain "$SIGN_KEYCHAIN" || true; fi
