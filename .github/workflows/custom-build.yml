@@ -95,7 +95,15 @@ jobs:
           security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$CODESIGN_P12_PASSWORD" -T /usr/bin/codesign
           rm "$RUNNER_TEMP/signing.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          for ca in DeveloperIDG2CA DeveloperIDCA; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$ca.cer" "https://www.apple.com/certificateauthority/$ca.cer"
+            security import "$RUNNER_TEMP/$ca.cer" -k "$keychain" || true
+          done
+          identity="$(security find-identity -p codesigning "$keychain" | awk '/^ *1\)/ { print $2; exit }')"
+          [ -n "$identity" ] || { echo "no code signing identity in CODESIGN_P12_BASE64" >&2; exit 1; }
+          security find-identity -p codesigning "$keychain" | awk '/^ *1\)/'
           echo "SIGN_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
       - name: Package
         if: steps.sync.outputs.build == 'true'
         env:
@@ -108,7 +116,6 @@ jobs:
           BUILD="$build" \
           FEED_URL="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/appcast.xml" \
           DOWNLOAD_PREFIX="https://github.com/$GITHUB_REPOSITORY/releases/download/build-$build/" \
-          SIGN_IDENTITY="Ardia Custom Signing" \
           SPARKLE_KEY_FILE="$key" \
             scripts/custom/package.sh "$RUNNER_TEMP/app/Ardia.app" "$RUNNER_TEMP/dist"
           rm "$key"
