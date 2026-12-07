@@ -260,12 +260,25 @@ fn zooms(browser: &Browser, cx: &mut TestAppContext) -> usize {
     VisualTestContext::from_window(browser.handle.into(), cx).titlebar_double_clicks()
 }
 
+fn still_open(browser: &Browser, cx: &mut TestAppContext) -> bool {
+    cx.windows().contains(&browser.handle.into())
+}
+
 fn double_click_zooms(browser: &Browser, cx: &mut TestAppContext, at: Point<Pixels>) -> usize {
     cx.executor().advance_clock(CLICK_REACH);
-    let before = zooms(browser, cx);
-    press(browser, cx, at, 1);
-    press(browser, cx, at, 2);
-    zooms(browser, cx) - before
+    let counter =
+        VisualTestContext::from_window(browser.handle.into(), cx).titlebar_double_click_counter();
+    let before = counter();
+    for click_count in [1, 2] {
+        if still_open(browser, cx) {
+            press(browser, cx, at, click_count);
+        }
+    }
+    counter() - before
+}
+
+fn plain_label(label: &str) -> &str {
+    label.split(" (").next().unwrap_or(label).trim()
 }
 
 fn probes(target: &Target) -> [(&'static str, Point<Pixels>); 2] {
@@ -312,7 +325,7 @@ fn double_clicking_any_top_bar_control_high_or_centred_never_zooms(cx: &mut Test
         let labels: Vec<&str> = targets.iter().map(|t| t.label.as_str()).collect();
         for expected in layout.controls.iter().copied().chain(menu) {
             assert!(
-                labels.iter().any(|label| label.starts_with(expected)),
+                labels.iter().any(|label| plain_label(label) == expected),
                 "{}: {expected:?} is swept, found {labels:?}",
                 layout.name
             );

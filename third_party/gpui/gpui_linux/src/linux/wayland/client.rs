@@ -742,6 +742,24 @@ pub struct ClickState {
     current_count: usize,
 }
 
+impl ClickState {
+    fn press(&mut self, button: MouseButton, location: Point<Pixels>, now: Instant) -> usize {
+        let continues = now.saturating_duration_since(self.last_click) < DOUBLE_CLICK_INTERVAL
+            && self.last_mouse_button == Some(button)
+            && is_within_click_distance(self.last_location, location);
+        self.current_count = if continues { self.current_count + 1 } else { 1 };
+        self.last_click = now;
+        self.last_mouse_button = Some(button);
+        self.last_location = location;
+        self.current_count
+    }
+
+    fn interrupt(&mut self) {
+        self.last_mouse_button = None;
+        self.current_count = 0;
+    }
+}
+
 pub(crate) struct KeyRepeat {
     characters_per_second: u32,
     delay: Duration,
@@ -3232,11 +3250,12 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                 let button = linux_button_to_gpui(button);
                 let Some(button) = button else { return };
                 if state.mouse_focused_window.is_none() {
-                    if button_state == wl_pointer::ButtonState::Pressed
-                        && let Some((views, id)) = state.pointer_native_view.clone()
-                    {
-                        drop(state);
-                        views.notify_focused(id);
+                    if button_state == wl_pointer::ButtonState::Pressed {
+                        state.click.interrupt();
+                        if let Some((views, id)) = state.pointer_native_view.clone() {
+                            drop(state);
+                            views.notify_focused(id);
+                        }
                     }
                     return;
                 }
@@ -3266,26 +3285,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                                 state = client.borrow_mut();
                             }
                         }
-                        let click_elapsed = state.click.last_click.elapsed();
-
-                        if click_elapsed < DOUBLE_CLICK_INTERVAL
-                            && state
-                                .click
-                                .last_mouse_button
-                                .is_some_and(|prev_button| prev_button == button)
-                            && is_within_click_distance(
-                                state.click.last_location,
-                                state.mouse_location.unwrap(),
-                            )
-                        {
-                            state.click.current_count += 1;
-                        } else {
-                            state.click.current_count = 1;
-                        }
-
-                        state.click.last_click = Instant::now();
-                        state.click.last_mouse_button = Some(button);
-                        state.click.last_location = state.mouse_location.unwrap();
+                        let location = state.mouse_location.unwrap();
+                        state.click.press(button, location, Instant::now());
 
                         state.button_pressed = Some(button);
 
@@ -3930,6 +3931,29 @@ mod tests {
     use std::cell::Cell;
 
     use super::*;
+
+    fn fresh_clicks(now: Instant) -> ClickState {
+        ClickState {
+            last_click: now,
+            last_mouse_button: None,
+            last_location: Point::default(),
+            current_count: 0,
+        }
+    }
+
+    #[test]
+    fn a_press_on_a_native_page_breaks_the_click_sequence() {
+        let start = Instant::now();
+        let at = point(px(40.0), px(10.0));
+        let soon = start + Duration::from_millis(100);
+        let mut clicks = fresh_clicks(start);
+        assert_eq!(clicks.press(MouseButton::Left, at, start), 1);
+        assert_eq!(clicks.press(MouseButton::Left, at, soon), 2);
+        let mut clicks = fresh_clicks(start);
+        assert_eq!(clicks.press(MouseButton::Left, at, start), 1);
+        clicks.interrupt();
+        assert_eq!(clicks.press(MouseButton::Left, at, soon), 1);
+    }
 
     fn repeat_of(keycode: u32, target: RepeatTarget) -> (KeyRepeat, u64, xkb::Keycode) {
         let keycode = xkb::Keycode::from(keycode);

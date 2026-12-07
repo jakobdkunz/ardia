@@ -1135,6 +1135,12 @@ impl VisualTestContext {
         self.cx.test_window(self.window).minimizes()
     }
 
+    #[allow(missing_docs)]
+    pub fn titlebar_double_click_counter(&self) -> impl Fn() -> usize + 'static {
+        let window = self.cx.test_window(self.window);
+        move || window.titlebar_double_clicks()
+    }
+
     /// Returns the bounds of the element with the given debug selector.
     ///
     /// Returns `None` in builds without `debug_assertions`, which don't record
