@@ -147,6 +147,9 @@ fi
 if [[ $test_build -eq 1 ]]; then
   cargo_flags+=(--features test-build)
 fi
+if ! xcrun --find metal >/dev/null 2>&1; then
+  cargo_flags+=(--features gpui_macos/runtime_shaders)
+fi
 binary="$target_dir/$profile/ardia"
 plugin_host="$target_dir/$profile/ardia-plugin-host"
 out="${out:-$repo/target/gpui-app}"
