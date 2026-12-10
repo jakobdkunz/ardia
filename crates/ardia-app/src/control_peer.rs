@@ -7,6 +7,11 @@ pub const HALF_HOUR_SECONDS: f64 = 30.0 * 60.0;
 const NAME_LIMIT: usize = 64;
 const DEVELOPER_LIMIT: usize = 80;
 pub const PATH_LIMIT: usize = 1024;
+/// Ardia's own Team ID. This fork is signed with a different one, so without this the official
+/// `ardia` command (signed by Ardia) is only an approved program: its DevTools token is tied to
+/// the control connection it asked on, `ardia browse` closes that connection before it uses the
+/// token, and every browse command failed with "Ardia isn't running".
+pub const UPSTREAM_ARDIA_TEAM: &str = "U5L5T3NGVV";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Signer {
@@ -203,8 +208,8 @@ impl Policy {
         if self.same_user_is_enough {
             return Verdict::SameUser;
         }
-        if let (Some(own), Signer::Team(team)) = (&self.own_team, &peer.signer)
-            && team == own
+        if let Signer::Team(team) = &peer.signer
+            && (self.own_team.as_ref() == Some(team) || team == UPSTREAM_ARDIA_TEAM)
             && peer.hardened
         {
             return Verdict::Ardia;
@@ -1694,6 +1699,16 @@ pub(crate) mod tests {
         assert_eq!(same_binary.verdict(&other, &[], now), Verdict::Ardia);
         let unkeyed = ControlPeer::unknown(9);
         assert_eq!(policy.verdict(&unkeyed, &[], now), Verdict::Ask(None));
+        let official = peer(Signer::Team(UPSTREAM_ARDIA_TEAM.into()));
+        assert_eq!(ours.verdict(&official, &[], now), Verdict::Ardia);
+        let official_soft = ControlPeer {
+            hardened: false,
+            ..official
+        };
+        assert!(matches!(
+            ours.verdict(&official_soft, &[], now),
+            Verdict::Ask(Some(_))
+        ));
     }
 
     #[test]
