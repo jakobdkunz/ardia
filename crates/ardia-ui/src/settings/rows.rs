@@ -2190,7 +2190,8 @@ mod tests {
                 "Automations",
                 "Plugins",
                 "Shortcuts",
-                "Advanced"
+                "Advanced",
+                "Special"
             ]
         );
         let chinese: Vec<&str> =
@@ -2207,7 +2208,8 @@ mod tests {
                 "自动化",
                 "插件",
                 "快捷键",
-                "高级"
+                "高级",
+                "特别"
             ]
         );
         assert_eq!(
