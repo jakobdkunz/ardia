@@ -35,7 +35,7 @@ The fork opens the same data folder as the installed Ardia (`~/Library/Applicati
 
 **Custom build** (`.github/workflows/custom-build.yml`) keeps the fork current on its own:
 
-- Every day it runs `scripts/custom/update.sh`, which rebases `main` onto the newest upstream commit whose prebuilt macOS engine is published. That can be a few commits behind upstream's tip when Ardia has just changed the engine. If the rebase moved `main`, it pushes and builds. A rebase conflict fails the run, and GitHub emails you.
+- Every Monday it runs `scripts/custom/update.sh`, which rebases `main` onto the newest upstream commit whose prebuilt macOS engine is published. That can be a few commits behind upstream's tip when Ardia has just changed the engine. If the rebase moved `main`, it pushes and builds. A rebase conflict fails the run, and GitHub emails you.
 - A push to `main` builds too, and so does running the workflow by hand.
 - Each build is published as a GitHub release (`build-<UTC timestamp>`) with `Ardia-<build>.zip` and `appcast.xml`. The 10 newest are kept.
 - The app checks `releases/latest/download/appcast.xml` every 8 hours with Sparkle, Ardia's built-in updater, and installs updates on its own.
