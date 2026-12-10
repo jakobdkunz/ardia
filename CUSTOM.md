@@ -23,6 +23,8 @@ Changed from Ardia (shown in Special › Changed from Ardia and in their usual p
 
 Also: the Downloads button shows an Arc-style spinning progress badge while something downloads.
 
+The control socket also fully trusts programs signed with Ardia's Team ID (`U5L5T3NGVV`), as official Ardia does, because the fork is signed with a different team. Without it the official `ardia` command is only an approved program and `ardia browse` can't connect (`crates/ardia-app/src/control_peer.rs`: `UPSTREAM_ARDIA_TEAM`).
+
 ## Shares Ardia's data
 
 The fork opens the same data folder as the installed Ardia (`~/Library/Application Support/com.ardia.browser`): tabs, spaces, history, cookies, passwords, extensions and their settings. It also uses the real `Ardia Safe Storage` keychain item instead of the mock key upstream gives unsigned builds, so saved logins stay readable (`crates/ardia-app/src/cli.rs`: `mac_data_folder` and `mock_keychain`).
