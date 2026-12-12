@@ -941,6 +941,37 @@ fn attach_row_drag_with(
     })
 }
 
+pub(super) fn link_hover(
+    c: &Chrome,
+    row: Option<&TabId>,
+) -> impl Fn(&gpui::DragMoveEvent<gpui::ExternalItems>, &mut gpui::Window, &mut gpui::App) + 'static
+{
+    let key = c.window.id.clone();
+    let row = row.cloned();
+    move |event, window, cx| drag::external_moved(key.as_str(), event, row.as_ref(), window, cx)
+}
+
+pub(super) fn link_drop(
+    c: &Chrome,
+    row: Option<&TabId>,
+) -> impl Fn(&gpui::ExternalItems, &mut gpui::Window, &mut gpui::App) + 'static {
+    let emit = c.emit.clone();
+    let id = c.window.id.clone();
+    let store = c.host.store().clone();
+    let row = row.cloned();
+    move |items, window, cx| {
+        let state = store.snapshot();
+        let Some(shown) = state.windows.get(&id) else {
+            return;
+        };
+        let index = drag::external_index(id.as_str(), &shown.tab_ids, row.as_ref());
+        if let Some(msg) = drag::items_drop(&id, Some(index), items) {
+            ardia_telemetry::counts::count("sidebar_link_drops");
+            emit.send(msg, window, cx);
+        }
+    }
+}
+
 pub fn row_wrapper(c: &Chrome, tab: &Tab, row: AnyElement) -> AnyElement {
     keyed_row_wrapper(c, &tab.id, tab, RowTarget::new(c, tab), row)
 }
@@ -998,35 +1029,8 @@ fn keyed_row_wrapper(
                 }
             }
         })
-        .on_drag_move::<gpui::ExternalItems>({
-            let key = c.window.id.as_str().to_owned();
-            let target = tab.id.clone();
-            move |event, window, _| {
-                drag::external_moved(
-                    &key,
-                    event.bounds,
-                    event.event.position,
-                    Some(&target),
-                    window,
-                )
-            }
-        })
-        .on_drop({
-            let emit = c.emit.clone();
-            let window_id = c.window.id.clone();
-            let shown = c.state.windows.get(&c.window.id).cloned();
-            let row = tab.id.clone();
-            move |items: &gpui::ExternalItems, window, cx| {
-                let index = shown.as_ref().and_then(|w| {
-                    drag::external_index(window_id.as_str(), &w.tab_ids)
-                        .or_else(|| w.tab_ids.iter().position(|t| t == &row))
-                });
-                if let Some(msg) = drag::items_drop(&window_id, index, items) {
-                    emit.send(msg, window, cx);
-                }
-                window.refresh();
-            }
-        })
+        .on_drag_move(link_hover(c, Some(&tab.id)))
+        .on_drop(link_drop(c, Some(&tab.id)))
         .when(room.above > 0.0, |this| {
             this.child(drag::gap_of(room.above))
         })
@@ -2242,23 +2246,8 @@ pub fn new_tab_row(c: &Chrome, at_list_end: bool) -> AnyElement {
                 }
             }
         })
-        .on_drag_move::<gpui::ExternalItems>({
-            let key = c.window.id.as_str().to_owned();
-            move |event, window, _| {
-                drag::external_moved(&key, event.bounds, event.event.position, None, window)
-            }
-        })
-        .on_drop({
-            let emit = c.emit.clone();
-            let window_id = c.window.id.clone();
-            move |items: &gpui::ExternalItems, window, cx| {
-                drag::external_index(window_id.as_str(), &[]);
-                if let Some(msg) = drag::items_drop(&window_id, None, items) {
-                    emit.send(msg, window, cx);
-                }
-                window.refresh();
-            }
-        })
+        .on_drag_move(link_hover(c, None))
+        .on_drop(link_drop(c, None))
         .on_mouse_up(MouseButton::Left, move |_, w, cx| {
             drag::land_cross(&land_window, &land_store, &land_emit, w, cx)
         })

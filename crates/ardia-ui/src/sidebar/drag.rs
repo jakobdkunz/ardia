@@ -587,15 +587,20 @@ impl DragState {
 
 pub fn external_moved(
     window: &str,
-    bounds: Bounds<Pixels>,
-    pointer: Point<Pixels>,
+    event: &DragMoveEvent<gpui::ExternalItems>,
     target: Option<&TabId>,
     win: &mut Window,
+    cx: &App,
 ) {
+    let bounds = event.bounds;
+    let pointer = event.event.position;
     if !bounds.contains(&pointer) {
         return;
     }
     let changed = with_drag(window, |s| {
+        if !s.live() && dropped_item_urls(event.drag(cx)).is_empty() {
+            return false;
+        }
         let gap_above = target.is_some_and(|t| s.spot == Some(DropSpot::BeforeRow(t.clone())));
         let spot = match target {
             Some(tab) => row_spot(bounds, gap_above, pointer, tab),
@@ -616,20 +621,27 @@ pub fn external_live(c: &Chrome) -> bool {
     with_drag(c.window.id.as_str(), |s| s.dragging.is_none() && s.live())
 }
 
-pub fn external_index(window: &str, tab_ids: &[TabId]) -> Option<usize> {
-    let spot = with_drag(window, |s| {
-        let spot = s.spot.clone().filter(|_| s.live());
-        if s.dragging.is_none() {
-            s.spot = None;
-            s.external_at = None;
+pub fn take_external_spot(window: &str) -> Option<DropSpot> {
+    with_drag(window, |s| {
+        if s.dragging.is_some() || s.external_at.is_none() {
+            return None;
         }
-        spot
-    });
-    match spot? {
-        DropSpot::BeforeRow(t) => tab_ids.iter().position(|id| *id == t),
-        DropSpot::AfterRow(t) => tab_ids.iter().position(|id| *id == t).map(|i| i + 1),
-        _ => None,
-    }
+        let live = s.live();
+        s.external_at = None;
+        s.spot.take().filter(|_| live)
+    })
+}
+
+pub fn external_index(window: &str, tab_ids: &[TabId], row: Option<&TabId>) -> usize {
+    let spot = take_external_spot(window);
+    let Some(row) = row else {
+        return tab_ids.len();
+    };
+    let after = matches!(spot, Some(DropSpot::AfterRow(ref t)) if t == row);
+    tab_ids
+        .iter()
+        .position(|id| id == row)
+        .map_or(tab_ids.len(), |i| i + usize::from(after))
 }
 
 thread_local! {
@@ -2022,30 +2034,18 @@ pub fn dropped_file_urls(paths: &[std::path::PathBuf]) -> Vec<String> {
         .collect()
 }
 
-fn is_web_drop(url: &str) -> bool {
-    let lower = url.to_ascii_lowercase();
-    let rest = lower
-        .strip_prefix("https://")
-        .or_else(|| lower.strip_prefix("http://"));
-    rest.and_then(|r| r.chars().next())
-        .is_some_and(|c| c != '/' && !c.is_whitespace())
-}
-
 pub fn dropped_item_urls(items: &gpui::ExternalItems) -> Vec<String> {
-    let files = dropped_file_urls(items.paths());
-    let links = items
-        .urls()
-        .iter()
-        .map(|url| url.trim().to_owned())
-        .filter(|url| is_web_drop(url));
-    let text = items.text().map(str::trim).and_then(|raw| {
-        if raw.chars().any(char::is_whitespace) {
-            None
-        } else {
-            ardia_state::omnibox::url::fixup_url(raw).filter(|url| is_web_drop(url))
-        }
-    });
-    files
+    use crate::window::page_overlays::web_url;
+
+    let links = items.urls().iter().filter_map(|url| web_url(url));
+    let text = items
+        .text()
+        .filter(|_| items.urls().is_empty() && items.paths().is_empty())
+        .map(str::trim)
+        .filter(|raw| !raw.chars().any(char::is_whitespace))
+        .and_then(ardia_state::omnibox::url::fixup_url)
+        .and_then(|url| web_url(&url));
+    dropped_file_urls(items.paths())
         .into_iter()
         .chain(links)
         .chain(text)
@@ -5567,13 +5567,13 @@ mod tests {
             s.external_at = Some(Instant::now());
         });
         assert!(with_drag(window, |s| s.live()));
-        assert_eq!(external_index(window, &order), Some(2));
+        assert_eq!(external_index(window, &order, Some(&order[1])), 2);
         assert!(!with_drag(window, |s| s.live()));
         with_drag(window, |s| {
             s.spot = Some(DropSpot::BeforeRow(id("a")));
             s.external_at = Some(Instant::now() - Duration::from_millis(EXTERNAL_HOLD_MS + 50));
         });
-        assert_eq!(external_index(window, &order), None);
+        assert_eq!(take_external_spot(window), None);
 
         let pins = pin_map(&[("row", Some(TabPin::Row)), ("plain", None)]);
         assert!(pins_on_drop(&DropSpot::Tile(0), &pins));
@@ -5598,9 +5598,13 @@ mod tests {
             ],
             text: Some("ardia.dev".into()),
         });
-        assert_eq!(urls.len(), 2);
-        assert_eq!(urls[0], "https://example.com/a");
-        assert!(urls[1].contains("ardia.dev"));
+        assert_eq!(urls, ["https://example.com/a"]);
+        let plain = dropped_item_urls(&gpui::ExternalItems {
+            text: Some("ardia.dev".into()),
+            ..Default::default()
+        });
+        assert_eq!(plain.len(), 1);
+        assert!(plain[0].contains("ardia.dev"));
         assert!(
             dropped_item_urls(&gpui::ExternalItems {
                 paths: Vec::new(),

@@ -175,6 +175,110 @@ fn release_on_page_after_hovering_bookmarks_splits_at_release(cx: &mut TestAppCo
     assert!(state.split_of(other.as_str()).is_some());
 }
 
+fn drag_link(
+    browser: &Browser,
+    cx: &mut TestAppContext,
+    position: Point<Pixels>,
+) -> VisualTestContext {
+    let mut visual = VisualTestContext::from_window(browser.handle.into(), cx);
+    let url = "https://example.test/article#section";
+    visual.simulate_event(gpui::FileDropEvent::ItemsEntered {
+        position,
+        items: gpui::ExternalItems {
+            urls: vec![url.into()],
+            text: Some(url.into()),
+            ..Default::default()
+        },
+    });
+    visual.simulate_event(gpui::FileDropEvent::Pending { position });
+    visual
+}
+
+#[gpui::test]
+fn sidebar_link_drop_in_empty_space_appends_one_tab(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    let original = browser.active();
+    browser.act(
+        cx,
+        ardia_state::Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new().set("newTabPosition", "top"),
+            from_sync: false,
+        },
+    );
+    let position = browser.bounds(cx, "sidebar-empty").unwrap().center();
+    let row = browser.bounds(cx, selector("tab-row", &original)).unwrap();
+    let mut visual = drag_link(&browser, cx, point(row.center().x, row.top() + px(4.)));
+    visual.simulate_event(gpui::FileDropEvent::Pending { position });
+    assert!(browser.bounds(cx, "sidebar-list-end-gap").is_some());
+    visual.simulate_event(gpui::FileDropEvent::Submit { position });
+    cx.run_until_parked();
+    let state = browser.state();
+    let tabs = state.view_tabs(browser.window.as_str(), None);
+    assert_eq!(tabs.len(), 2);
+    assert_eq!(tabs[0].id, original);
+    assert_eq!(tabs[1].url, "https://example.test/article#section");
+    assert_eq!(tabs[1].id, browser.active());
+    assert!(browser.bounds(cx, "sidebar-list-end-gap").is_none());
+}
+
+#[gpui::test]
+fn sidebar_link_drop_before_a_row_opens_the_url_once(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    let original = browser.active();
+    let row = browser.bounds(cx, selector("tab-row", &original)).unwrap();
+    let position = point(row.center().x, row.top() + px(4.));
+    let mut visual = drag_link(&browser, cx, position);
+    visual.simulate_event(gpui::FileDropEvent::Submit { position });
+    cx.run_until_parked();
+    let state = browser.state();
+    let tabs = state.view_tabs(browser.window.as_str(), None);
+    assert_eq!(tabs.len(), 2);
+    assert_eq!(tabs[0].url, "https://example.test/article#section");
+    assert_eq!(tabs[1].id, original);
+}
+
+#[gpui::test]
+fn sidebar_link_drop_on_a_floating_row_inserts_after_it(cx: &mut TestAppContext) {
+    let (browser, _, _) = floating_sidebar(cx);
+    let state = browser.state();
+    let before = state.view_tabs(browser.window.as_str(), None);
+    let row = browser
+        .bounds(cx, selector("tab-row", &before[0].id))
+        .unwrap();
+    let position = point(row.center().x, row.bottom() - px(4.));
+    let mut visual = drag_link(&browser, cx, position);
+    visual.simulate_event(gpui::FileDropEvent::Submit { position });
+    cx.run_until_parked();
+    let state = browser.state();
+    let tabs = state.view_tabs(browser.window.as_str(), None);
+    assert_eq!(tabs.len(), 3);
+    assert_eq!(tabs[0].id, before[0].id);
+    assert_eq!(tabs[1].url, "https://example.test/article#section");
+    assert_eq!(tabs[2].id, before[1].id);
+}
+
+#[gpui::test]
+fn sidebar_link_drop_clears_the_gap_on_exit_and_ignores_non_web_links(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    let position = browser.bounds(cx, "sidebar-empty").unwrap().center();
+    let mut visual = drag_link(&browser, cx, position);
+    assert!(browser.bounds(cx, "sidebar-list-end-gap").is_some());
+    visual.simulate_event(gpui::FileDropEvent::Exited);
+    assert!(browser.bounds(cx, "sidebar-list-end-gap").is_none());
+    visual.simulate_event(gpui::FileDropEvent::ItemsEntered {
+        position,
+        items: gpui::ExternalItems {
+            urls: vec!["javascript:alert(1)".into()],
+            text: Some("example.test".into()),
+            ..Default::default()
+        },
+    });
+    assert!(browser.bounds(cx, "sidebar-list-end-gap").is_none());
+    visual.simulate_event(gpui::FileDropEvent::Submit { position });
+    cx.run_until_parked();
+    assert_eq!(browser.tab_count(), 1);
+}
+
 #[gpui::test]
 fn external_drag_is_not_a_tab_after_an_unframed_strip_drag(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);

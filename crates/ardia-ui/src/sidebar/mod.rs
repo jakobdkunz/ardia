@@ -980,6 +980,7 @@ fn empty_area(c: &Chrome, key: &str, docked: bool) -> AnyElement {
     div()
         .id(SharedString::from(format!("sidebar-empty:{key}")))
         .debug_selector(|| "sidebar-empty".into())
+        .on_drag_move(tab_row::link_hover(c, None))
         .flex_1()
         .min_h(px(if docked { 0.0 } else { 24.0 }))
         .on_mouse_down(MouseButton::Left, move |event, window, cx| {
@@ -1170,6 +1171,7 @@ fn page(c: &Chrome, profile: &ProfileId, page_height: f32, top_apps_anchored: bo
             div()
                 .id(SharedString::from(format!("sidebar-list:{key}")))
                 .debug_selector(|| "sidebar-list".into())
+                .on_drop(tab_row::link_drop(c, None))
                 .flex_1()
                 .min_h_0()
                 .mx(px(-sidebar::INSET - side_room))
@@ -2055,6 +2057,12 @@ pub fn sidebar_body(c: &Chrome) -> AnyElement {
             let drops = drag::DropContext::new(c);
             move |dropped: &crate::window::chrome::TabDrag, window, cx| {
                 drops.drop(dropped, window, cx)
+            }
+        })
+        .on_file_drop_exit({
+            let key = window_key.clone();
+            move |_, _, _| {
+                drag::take_external_spot(&key);
             }
         })
         .child(list_motion::pass_probe(&window_key))

@@ -1677,23 +1677,24 @@
     {
       "id": "rust-external-drop:ardia-ui/src/sidebar/drag.rs",
       "source": "other-app",
-      "guard": "Drops on the sidebar: file_drop and items_drop turn files into file:// URLs with file_url (absolute paths only, percent-encoded) and links into http(s) URLs with is_web_drop, at most MAX_DROPPED_TABS, and open them as tabs",
+      "guard": "Sidebar drops open at most MAX_DROPPED_TABS tabs. file_url accepts only absolute paths and percent-encodes them. web_url accepts only HTTP and HTTPS links. Plain text goes through fixup_url and web_url only when the drag offers no URLs or files.",
       "checks": [
         "crates/ardia-ui/src/sidebar/drag.rs#pub fn dropped_file_urls",
-        "crates/ardia-ui/src/sidebar/drag.rs#fn is_web_drop",
+        "crates/ardia-ui/src/sidebar/drag.rs#pub fn dropped_item_urls",
+        "crates/ardia-ui/src/window/page_overlays.rs#pub fn web_url",
         "crates/ardia-ui/src/window/page_overlays.rs#pub fn file_url"
       ],
-      "count": 5
+      "count": 7
     },
     {
       "id": "rust-external-drop:ardia-ui/src/sidebar/tab_row.rs",
       "source": "other-app",
-      "guard": "Drops on a tab row go through drag::file_drop and drag::items_drop (see rust-external-drop:ardia-ui/src/sidebar/drag.rs)",
+      "guard": "The sidebar list, tab rows and New Tab button send dropped links through link_drop and drag::items_drop. Rows and New Tab send files through drag::file_drop.",
       "checks": [
         "crates/ardia-ui/src/sidebar/drag.rs#pub fn file_drop",
         "crates/ardia-ui/src/sidebar/drag.rs#pub fn items_drop"
       ],
-      "count": 6
+      "count": 4
     },
     {
       "id": "rust-external-drop:ardia-ui/src/sidebar/tab_strip.rs",
