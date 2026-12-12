@@ -40,7 +40,9 @@ The fork opens the same data folder as the installed Ardia (`~/Library/Applicati
 - Every Monday it runs `scripts/custom/update.sh`, which rebases `main` onto the newest upstream commit whose prebuilt macOS engine is published. That can be a few commits behind upstream's tip when Ardia has just changed the engine. If the rebase moved `main`, it pushes and builds. A rebase conflict fails the run, and GitHub emails you.
 - A push to `main` builds too, and so does running the workflow by hand.
 - Each build is published as a GitHub release (`build-<UTC timestamp>`) with `Ardia-<build>.zip` and `appcast.xml`. The 10 newest are kept.
-- The app checks `releases/latest/download/appcast.xml` every 8 hours with Sparkle, Ardia's built-in updater, and installs updates on its own.
+- The app checks `releases/latest/download/appcast.xml` with Sparkle, Ardia's built-in updater. Use **Check for Updates…** to check immediately.
+
+Push completed changes directly to the fork's `main` by default. After **Custom build** succeeds, confirm the latest release tag points to the pushed commit and the [live appcast](https://github.com/jakobdkunz/ardia/releases/latest/download/appcast.xml) lists the same timestamp in `sparkle:version`. Consecutive builds can share the same display version.
 
 `scripts/custom/package.sh` adds Sparkle and the feed to the built app, signs it, and writes the appcast. Its inputs live in the repository's Actions secrets:
 
@@ -51,13 +53,13 @@ The fork opens the same data folder as the installed Ardia (`~/Library/Applicati
 
 Backups of the Sparkle key and the Developer ID identity (`developer-id.key`, `.pem`, `.p12` and its password; team 8SA7Q8D4L3, expires 2028-01-06) are in `~/.config/ardia-custom` on the Mac mini. When the certificate expires, create a new Developer ID Application certificate from a new CSR and replace the two secrets. Losing them means the next build can't update the installed app, and you would have to install it by hand once.
 
-Builds run on the Mac mini, a self-hosted runner labelled `ardia-mini`:
+Leave `CUSTOM_BUILD_RUNNER` unset so **Custom build** runs on the self-hosted Mac mini (`ardia-mini`).
 
-- The runner lives in `~/actions-runner` on the internal disk. macOS asks a person to approve a background service's access to an external drive, so nothing it uses is on the Samsung drive.
+- The runner lives in `~/actions-runner`. Its `_work` and `_diag` directories point to the Samsung drive under `~/.work/ardia-runner`. Keep the runner's temporary files and Cargo target there too. The target lives outside the checkout so checkout cleanup preserves compiled dependencies between pushes.
+- If the runner stops taking jobs, check the Samsung mount and the runner's removable volume access in its own login session. Check for an existing `Runner.Listener` before restarting it. Keep builds on the mini and all working data on the Samsung.
 - The mini has only the Command Line Tools, not Xcode. When there's no Metal compiler, `scripts/build-gpui-macos.sh` builds with `gpui_macos/runtime_shaders`, which compiles the shaders when the app starts, and the icon stays flat because there's no `actool`.
-- It runs as a login service (`~/Library/LaunchAgents/actions.runner.jakobdkunz-ardia.ardia-mini.plist`) at `Nice` 19, so builds yield to everything else on the machine.
+- The login service is configured in `~/Library/LaunchAgents/actions.runner.jakobdkunz-ardia.ardia-mini.plist`. Run the listener at `Nice` 19 so interactive apps have CPU priority.
 - Its `PATH` is in `~/actions-runner/.path`.
-- To build on GitHub's machines instead, set the repository variable `CUSTOM_BUILD_RUNNER` to `macos-26`.
 - Workflows from outside contributors' pull requests need your approval before they run, because they would run on the mini.
 
 The workflow also turns off any upstream workflow that a rebase brings in, because those need runners this fork doesn't have.

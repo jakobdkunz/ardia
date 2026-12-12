@@ -1,6 +1,6 @@
 # Releasing and Post-Release Checks
 
-Never cut or publish a nightly or stable release unless explicitly requested. Scheduled and background jobs open a PR and stop there for review.
+For Ardia Dev in `jakobdkunz/ardia`, follow the default push and publication workflow in `AGENTS.md` and `CUSTOM.md`. The nightly and stable procedures below apply to upstream Ardia and require an explicit request.
 
 ## Two Channels: Nightly and Stable
 

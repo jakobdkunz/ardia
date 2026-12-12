@@ -5,6 +5,8 @@ description: Cut and ship an Ardia release end to end, stable or nightly — wri
 
 # Releasing Ardia
 
+For `jakobdkunz/ardia`, ship completed changes to Ardia Dev by default as described in `AGENTS.md` and `CUSTOM.md`. Push to the fork's `main` and verify **Custom build** and the live appcast. The upstream nightly and stable steps below only apply when explicitly requested.
+
 The GPUI release workflow runs on `main`. The legacy React Native and WebUI gate, JS ratchet, and packaging instructions refer to the legacy desktop release sources.
 
 A release is: notes → version bump → `scripts/release.sh` → smoke test → GitHub release → site deploy.

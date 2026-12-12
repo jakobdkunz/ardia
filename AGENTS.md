@@ -22,7 +22,7 @@ This file holds universal rules and pointers. Read the domain guide in `.agents/
 - **Never steal focus or touch user data.** Launch test builds only as hidden instances (`open -g -n --env ARDIA_BACKGROUND=1 --env ARDIA_DATA_DIR=<short scratch dir under ~> ...`). Never touch live profiles, keychain, sync folders, the general pasteboard, `~/Downloads`, `~/Documents`, or `~/Desktop`, and never click system permission dialogs. Scrub `Chromium/Singleton*` and `Chromium/ardia-profile-owner` and disable sync before launching on any copied profile.
 - **AI only through the plugin.** The base browser contains and runs zero AI code. AI ships as an opt-in first-party plugin using public extension points only. Phone exceptions (Browse for Me, Pinch to Summarize) are documented in `apps/phone/`.
 - **No attribution lines.** Commit messages and PR descriptions carry no `Co-Authored-By: Claude...`, `Generated with ...`, or session-link lines.
-- **No unrequested releases or public deploys.** Never cut/publish a release, deploy outside CI, or post publicly unless explicitly asked. Scheduled/background jobs stop at an open PR for review.
+- **Ship Ardia Dev by default.** In `jakobdkunz/ardia`, commit completed changes and push them directly to `origin/main` unless the user asks to keep them local or use a PR. No issue, PR, or separate release approval is needed. Each push runs **Custom build**. Verify the signed update appears in the fork's Sparkle feed (see `CUSTOM.md`). Upstream releases, unrelated deployments, and public posts still require an explicit request.
 
 ## Standard for Every Change
 
