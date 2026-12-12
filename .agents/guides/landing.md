@@ -1,4 +1,6 @@
-# Landing pull requests
+# Landing upstream pull requests
+
+This guide documents the Land gate in `ardia-browser/ardia`. Ardia Dev ships through [Custom build](../../CUSTOM.md#updates).
 
 The Land gate decides on GitHub's servers whether a PR can go in, and the PR's agent merges it by hand once the gate
 is green. Auto-merge stays off for this repository (owner's decision, 2026-12-04, #6510). Nobody runs a merge queue on
@@ -6,7 +8,7 @@ a Mac, keeps a hold list, or polls GitHub to see whether a PR can go in. The ori
 
 ## How a PR lands
 
-1. Open the PR (it closes an issue, as always). Once it's truly done (CI green, threads resolved, its review round and
+1. Open the PR. Once it's truly done (CI green, threads resolved, its review round and
    any real-input check finished, no owner decision pending), run `scripts/agent/land <pr>`. It adds the `land`
    label, the author's opt-in to the merge queue, then tries GitHub's auto-merge with a squash (two GraphQL calls).
    Here auto-merge is off, so it says the repository merges by hand and queues nothing. It never merges on the spot.
