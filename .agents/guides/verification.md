@@ -15,9 +15,9 @@ Local verification is optional. When requested, start with a failing test or rea
 
 For an optional visual comparison, record the old build failing and the new build passing in the same state and crop, inspect the decoded frames yourself for clipped text, overlap, flicker, or staging bugs, and stitch them into one MP4 (Homebrew `ffmpeg` lacks `drawtext`, so render labels as PNGs and `overlay` them). Seed `session.json` before launch rather than sending shortcuts to change modes.
 
-## Never Steal Focus: Hidden Instances
+## Hidden instances
 
-Launch test builds only as background instances with an isolated scratch data dir:
+Use an isolated scratch data directory for test builds. To run a test in the background, use the following command.
 
 ```sh
 open -g -n \
@@ -30,12 +30,13 @@ open -g -n \
 
 Or directly: `<app>/Contents/MacOS/ardia --background --data-dir ~/scratch/data` (`--mock-engine` skips Chromium).
 
-- **`open -g` alone is not enough**: `ARDIA_BACKGROUND=1` makes the process `BackgroundOnly` and keeps all windows (including Chrome bubbles, PiP, sheets) at layer `-1000000` behind every other app. `lsappinfo front` must never show your PID.
+- **`open -g` alone is not enough**: `ARDIA_BACKGROUND=1` makes the process `BackgroundOnly` and keeps all windows (including Chrome bubbles, PiP, sheets) at layer `-1000000` behind every other app.
 - **macOS hides a BackgroundOnly app**: on macOS 27, the system sends a `BackgroundOnly` (`Prohibited`) app a hide as soon as it orders its first window, which leaves every window `isVisible = NO`, `kCGWindowIsOnscreen = false` (and Chromium's widget stuck at `alpha = 0` waiting for a frame). The background guard in `crates/ardia-engine/src/macos/bridge.mm` answers that hide with `unhideWithoutActivation` unless the app itself asked to hide. If a hidden instance's window never reaches `CGWindowListCopyWindowInfo(.optionOnScreenOnly)`, check `NSApp.isHidden` before blaming the window code.
 - **Short private `ARDIA_DATA_DIR` under `~`**: `<data dir>/ArdiaControl.sock` fails silently above 100 bytes (`MAX_SOCKET_PATH`), leaving ~82 bytes for `ARDIA_DATA_DIR`. World-writable parent dirs (straight in `/tmp`) are refused too.
 - **Never copy a live profile without scrubbing it**: a copy of `~/Library/Application Support/com.ardia.browser` contains `Chromium/SingletonLock`, `SingletonSocket`, and `SingletonCookie` symlinks pointing at the live browser — launching on it talks to the live app. On Linux it may also hold `Chromium/ardia-profile-owner`, which names a running pre-rename Ardia and makes every launch on the copy refuse while that Ardia lives. Delete `Chromium/Singleton*` and `Chromium/ardia-profile-owner` and disable sync in the copy first.
 - **Old and WebUI Linux builds ignore `ARDIA_DATA_DIR`**: a Linux package that ships `lib/ardia/ardia-ui` instead of `lib/ardia/libardia_app.so` (0.2.50-nightly.1, 0.2.50 and older) reads only `--user-data-dir` and otherwise opens the real `~/.config/ardia` profile and restores its signed-in tabs. Run any downloaded or old Linux build under `env -i` with a scratch `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` and `XDG_STATE_HOME`, and pass `--user-data-dir=<scratch>` as well as `ARDIA_DATA_DIR`. `scripts/linux/smoke-gpui.mjs` and `drm-check.mjs` refuse such packages before launching, and `scripts/linux/smoke.mjs` launches them through `scripts/linux/lib/ardia.mjs`, which already passes both.
-- **Never touch user state**: never touch the live profile, keychain, sync folder, general pasteboard (use a named pasteboard), `~/Downloads`, `~/Documents`, or `~/Desktop`. Never click a macOS permission dialog. Never register global extension shortcuts in test instances.
+- Use a named pasteboard for clipboard tests.
+- Never register global extension shortcuts in test instances.
 - **LaunchServices copies**: if a test exercises URL/file handlers or Finder Open With (`--env` isn't passed), give the test copy a unique bundle ID, distinct `CFBundleName`, and `LSEnvironment` with its scratch `ARDIA_DATA_DIR`, re-sign, and run `lsregister -f`.
 - **Camera/mic tests**: use Chrome's fake devices on a copy signed ad hoc without device entitlements so macOS never raises a real consent dialog.
 
@@ -123,7 +124,7 @@ Run the same pass on the before and the after capture, read both the sheet and t
 
 The GPUI app (`crates/ardia-app/src/cli.rs`) and engine (`ac_launch_switches.cc`, `scripts/lib/instance.mjs`) share this launch contract (`ARDIA_TEST` and `ARDIA_TRACE` apply only to non-distribution builds on a scratch `ARDIA_DATA_DIR` with `--use-mock-keychain`):
 
-- `ARDIA_DATA_DIR=<dir>`: isolated profile, documents, defaults, mock keychain, Sparkle state (Debug builds require it). Legacy and WebUI Linux builds (0.2.50 and earlier) ignore it and take the profile from `--user-data-dir` and XDG, so run them under `env -i` with a scratch `HOME` and XDG dirs plus `--user-data-dir` (see [Never Steal Focus](#never-steal-focus-hidden-instances)).
+- `ARDIA_DATA_DIR=<dir>`: isolated profile, documents, defaults, mock keychain, Sparkle state (Debug builds require it). Legacy and WebUI Linux builds (0.2.50 and earlier) ignore it and take the profile from `--user-data-dir` and XDG, so run them under `env -i` with a scratch `HOME` and XDG dirs plus `--user-data-dir` (see [Hidden instances](#hidden-instances)).
 - `ARDIA_BACKGROUND=1`: hidden test instance (background-only, layer `-1000000`, logged menus/panels).
 - `ARDIA_REMOTE_DEBUGGING_PORT=<port>`: DevTools/CDP port (scratch data dir only).
 - `ARDIA_MOCK_ENGINE=1` / `ARDIA_TEST_INPUT=1` / `ARDIA_FRAME_TAP=<dir>` / `ARDIACORE_FRAMEWORK=<path>`.

@@ -1,6 +1,6 @@
 # Engine Build, CI, and Publishing Guide
 
-ArdiaCore (`engine/`) is built against a persistent Chromium + Helium checkout (`~/chromium-build`). Full rebuilds take ~5 hours; treat `~/chromium-build/chromium_git/chromium/src/out` as sacred and never run `gclient sync` or `gn clean`.
+ArdiaCore (`engine/`) is built against a persistent Chromium + Helium checkout (`~/chromium-build`). Full rebuilds take ~5 hours. Never run `gclient sync` or `gn clean`.
 
 ## Incremental Engine Builds Are Encouraged
 

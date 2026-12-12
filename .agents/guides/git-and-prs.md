@@ -1,4 +1,4 @@
-# Git, Worktrees, PRs, and Review Loop
+# Git, Worktrees, and PRs
 
 ## Opt-In Local Guards
 
@@ -21,7 +21,7 @@
 
 - **Stage only your own hunks**: never commit another agent's edits. Never use `git apply --unidiff-zero` (it misplaces hunks). In a shared checkout, never run `git commit -m ... -- <paths>` (it takes the whole working-tree file) — verify `git diff --cached --stat` lists only your files and run a bare `git commit -m ...`. For a file shared with uncommitted edits, stage a blob via `git hash-object -w` + `git update-index --cacheinfo 100644,<blob>,<path>`.
 - **No attribution lines**: commit messages and PR descriptions carry no `Co-Authored-By: Claude...`, `Generated with ...`, or session-link lines.
-- **Never truncate `git push`**: run `git push` bare (or `2>&1 | tee <log>`), never piped through `tail` or `head` — truncation hides the push guard's `Blocked: ...` reason. A bare `! [remote rejected] ... (failed)` is usually transient GitHub / rate-limit noise; re-push once.
+- If GitHub returns a bare `! [remote rejected] ... (failed)`, try pushing once more.
 - **Push guard (`scripts/agent/guard-git`, opt-in; CI runs the same checks on every PR)**:
   - Blocks Rust pushes until `scripts/gpui-checks.sh --touched fmt lint clippy test` has passed for the exact Rust diff against the merge base with `origin/main` (or CI's `Agent check` via `scripts/agent/run --ci`).
   - Blocks stale generated copies (`GENERATED_COPIES` in `guard-git`: meadow shaders, phone shared bundles).
@@ -52,8 +52,8 @@
 - **Uploading before/after images and videos to PRs from CLI**: attach them with gh 2.106+ (`gh pr create|edit|comment --attach <path>`, up to 50 files per command). Reference each file in the body as `![label](./file.png)`; gh uploads it to `github.com/user-attachments` and rewrites the reference, and the Land gate's visual-proof check accepts those URLs. A video only plays inline when its uploaded URL sits alone on its own line, with a bold label above it; inside a sentence, a list or a table it renders as a bare link. gh doesn't rewrite a bare `./clip.mp4` line: it leaves that line as it is and appends each uploaded video's URL to the end of the body in `--attach` order, so move each URL onto its labelled line (save the body, edit it, `gh pr edit --body-file`). To add media to an existing PR, save its current body first (`gh pr view <n> --json body -q .body > body.md`), add the new references, and pass the file back with `--body-file body.md`, so earlier attachments survive. Visual proof belongs in the PR body: the Land gate reads only the description, so media attached to a comment (`gh pr comment --attach`) doesn't count as proof. Never push `media/*` branches or link `raw.githubusercontent.com` media: those branches pile up on origin and their images break once they are deleted. On a machine whose gh lacks `--attach`, hand the files to someone who can attach them.
 - **GitHub API budget & landing**: all agents on a machine share one 5,000 REST calls/hour token (when exhausted, `gh auth status` misleadingly reports an invalid token — check `gh api rate_limit` first). Never poll GitHub in tight loops:
   - Read PR state from the `pr-board` branch via `scripts/agent/land --watch <pr> --deadline 3600` (uses zero API quota) or `scripts/agent/ci-status --run <id> --wait` for one run.
-  - Label a PR `land` (`scripts/agent/land <pr>`) only when it is truly ready (CI green, every bot/human review thread resolved, review rounds complete).
-  - Auto-merge stays off: once the Land gate is green (Greptile reviewed, conflict-free, no `hold` label), merge by hand with `gh pr merge <pr> --squash`. Never use `gh pr merge --auto` on a clean PR (it merges immediately, bypassing holds).
+  - Label a PR `land` (`scripts/agent/land <pr>`) only when it is truly ready (CI green and human review threads resolved).
+  - Auto-merge stays off: once the Land gate is green (conflict-free, no `hold` label), merge by hand with `gh pr merge <pr> --squash`. Never use `gh pr merge --auto` on a clean PR (it merges immediately, bypassing holds).
 
 ## Every Bug Gets Three Questions
 
@@ -61,14 +61,3 @@ For every bug fix, answer in the PR description (and ask reviewers the same):
 1. Why did it happen?
 2. Why did no test, check, or review catch it?
 3. Where else does the same kind of bug sit? Search for siblings and reproduce each.
-
-## Second-Opinion Reviews (Optional, Risky Logic Only)
-
-A second-opinion review is opt-in and only for risky logic (races, lifetimes, crashes, security, migrations, sync, engine) — not UI, copy, theme, layout, or screenshot PRs.
-
-- **`sol-loop` is Opus-only.** Only Claude Opus is allowed to run `sol-loop`. Non-Opus models (Gemini, Codex/GPT, Sonnet, Haiku, etc.) must not run `sol-loop` or spin up Sol review loops.
-- Start each round as a fresh review with the full brief rather than a follow-up message, keep command outputs small (log to files, read tails), and ask for suspected crash paths as code findings (line + input) rather than crash demonstrations.
-- Give full context every round: what changed, how it was verified, and which earlier findings were fixed or rejected with reasons. Round 1 asks for all findings ranked by severity; later rounds check only fixes.
-- Reproduce each finding before fixing; stop once approved or only nits remain (file nits as follow-up issues). If a design keeps springing new blockers across rounds, replace or simplify the design rather than patching it again.
-- **Threat model.** In scope: network, catalog and archive attackers, hostile remote servers, web pages, other extensions, real crashes, data loss, and cross-platform breakage. Out of scope, declined in one line unless the user asks: same-user local filesystem TOCTOU (a process already running as the user can edit `~/.zshrc`), extension-ID collisions (IDs derive from publisher signing keys), millisecond races in developer tools, and locks, caches, state machines, step budgets, or test-only counters for a hypothetical edge case with no user-visible failure.
-- **Cut before you grow.** A review round that would add lines first removes code the finding makes unnecessary, and its new tests go into the existing test file for that area, at most one focused test per accepted finding, never a new test file per round.

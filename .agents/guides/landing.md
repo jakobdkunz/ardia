@@ -8,7 +8,7 @@ a Mac, keeps a hold list, or polls GitHub to see whether a PR can go in. The ori
 
 ## How a PR lands
 
-1. Open the PR. Once it's truly done (CI green, threads resolved, its review round and
+1. Open the PR. Once it's truly done (CI green, human review threads resolved,
    any real-input check finished, no owner decision pending), run `scripts/agent/land <pr>`. It adds the `land`
    label, the author's opt-in to the merge queue, then tries GitHub's auto-merge with a squash (two GraphQL calls).
    Here auto-merge is off, so it says the repository merges by hand and queues nothing. It never merges on the spot.
@@ -30,7 +30,6 @@ a Mac, keeps a hold list, or polls GitHub to see whether a PR can go in. The ori
    - a PR that changes UI files shows it: its description embeds or links a before/after video, or before and after
      screenshots. No label waives it. See [Visual proof](#visual-proof) below;
    - Vouch labelled the author `vouch:trusted`;
-   - Greptile's `Greptile Review` check passed on the head (or the PR has `greptile-waived`);
    - the PR carries `land`, has no `hold` label and isn't a draft;
    - its author isn't unvouched or denounced. An unvouched author's PR lands only by a maintainer's hand, even after
      `run-ci`.
@@ -61,8 +60,6 @@ or calls a script other than its reviewed entry point.
 - `land`: the author's opt-in. Without it the Land gate fails and the shepherd leaves the PR alone (no stall note,
   no JSON merge, no flake re-run). `scripts/agent/land <pr>` adds it.
 - `hold`: overrides `land`. The Land gate fails while it's on. Take it off and the PR lands as soon as it's green.
-- `greptile-waived`: land without a passing Greptile review of the head. Use it only when Greptile skipped, failed to
-  run or is down.
 - Visual proof has no waiver. A PR that changes UI files lands only with before/after media in its description, even
   when the change shows nothing new on screen: then the before/after proves the affected surface looks the same. A
   stale `visual-proof-waived` label does nothing.

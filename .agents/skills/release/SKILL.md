@@ -5,7 +5,7 @@ description: Cut and ship an Ardia release end to end, stable or nightly — wri
 
 # Releasing Ardia
 
-For `jakobdkunz/ardia`, ship completed changes to Ardia Dev by default as described in `AGENTS.md` and `CUSTOM.md`. Push to the fork's `main` and verify **Custom build** and the live appcast. The upstream nightly and stable steps below only apply when explicitly requested.
+For `jakobdkunz/ardia`, ship completed changes to Ardia Dev by default as described in `AGENTS.md` and `CUSTOM.md`. Push to the fork's `main` to trigger **Custom build**. The upstream nightly and stable steps below only apply when explicitly requested.
 
 The GPUI release workflow runs on `main`. The legacy React Native and WebUI gate, JS ratchet, and packaging instructions refer to the legacy desktop release sources.
 
@@ -125,15 +125,12 @@ everything since the previous stable, nightlies included.
 
 ## Ground rules (why they exist)
 
-- **Never touch the Chromium build cache.** release.sh only reads the engine framework from
-  `~/chromium-build/chromium_git/chromium/src/out/Release_GN_arm64` (and refuses one older than the tree's ArdiaCore
-  sources: rebuilding it is an incremental `chrome_framework` build under the chromium lock). Never delete or clean
-  `~/chromium-build/chromium_git/chromium/src/out`, run `gclient sync` or `gn clean`: a full Chromium
-  rebuild costs ~5 hours and the user has been emphatic about it.
+- **Engine builds.** `release.sh` reads the framework from
+  `~/chromium-build/chromium_git/chromium/src/out/Release_GN_arm64` and refuses one older than the tree's ArdiaCore
+  sources. Rebuild `chrome_framework` incrementally under the Chromium lock. Never run `gclient sync` or `gn clean`.
 - **Never launch or touch `/Applications/Ardia.app`** (`Netnyahoo.app` until the owner updates past the rename) —
-  the user is using it. Test only the exported
-  build in `dist/`, only hidden (`ARDIA_BACKGROUND=1`, throwaway `ARDIA_DATA_DIR`), never with
-  plain `open`. The smoke script does this for you.
+  the user is using it. Test the exported build in `dist/` with a throwaway `ARDIA_DATA_DIR`.
+  The smoke script runs it in the background.
 - **Build from a clean tree.** release.sh archives the working tree, so another agent's half-finished
   edit would ship. Check `git status` first (below).
 - **Commits** go to `main` with no attribution lines: no `Co-Authored-By: Claude…`, "Generated with …" or session

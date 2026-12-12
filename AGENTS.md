@@ -18,11 +18,11 @@ This file holds universal rules and pointers. Read the domain guide in `.agents/
 - **Follow the user's explicit constraints; never require local builds before pushing or opening a PR.** Explicit instructions from the person driving the session always override workflow defaults here. Local builds, Rust/Xcode checks (`scripts/gpui-checks.sh`), and running the app locally are optional before pushing or opening a PR — CI runs the full check suite on PRs. Never spin up a full local app build or refuse to push/open a PR when the user asks to skip local builds or does not have the full local toolchain (e.g. Xcode or Rust).
 - Keep repo guidance provider-agnostic.
 - **No comments in code.** Never write comments (`//`, `/* */`, `#`, `<!-- -->`, doc comments) in any source, script, or config file. Name things so code reads itself and put the "why" in the commit message. Only tool-read directives stay: shebangs, license headers, compiler/linter/type directives (`@ts-expect-error`, `eslint-disable`, `#pragma`, `swiftlint:`, `# noqa`), and a script's `--help` header. Enforced by `node apps/browser/src/conventions.test.mjs`.
-- **The Chromium build cache is sacred.** Never delete or clean `~/chromium-build/chromium_git/chromium/src/out`, and never run `gclient sync` or `gn clean` (a full rebuild costs ~5 hours). When a fix belongs in `engine/`, make it in-branch, run an incremental build via `scripts/agent/engine-build` under the chromium lock (or Engine CI for Linux/Windows), and publish the updated engine rather than hacking around it in UI code.
-- **Never steal focus or touch user data.** Launch test builds only as hidden instances (`open -g -n --env ARDIA_BACKGROUND=1 --env ARDIA_DATA_DIR=<short scratch dir under ~> ...`). Never touch live profiles, keychain, sync folders, the general pasteboard, `~/Downloads`, `~/Documents`, or `~/Desktop`, and never click system permission dialogs. Scrub `Chromium/Singleton*` and `Chromium/ardia-profile-owner` and disable sync before launching on any copied profile.
-- **AI only through the plugin.** The base browser contains and runs zero AI code. AI ships as an opt-in first-party plugin using public extension points only. Phone exceptions (Browse for Me, Pinch to Summarize) are documented in `apps/phone/`.
+- **Engine builds.** Never run `gclient sync` or `gn clean`. When a fix belongs in `engine/`, make it in-branch, run an incremental build via `scripts/agent/engine-build` under the chromium lock (or Engine CI for Linux/Windows), and publish the updated engine rather than hacking around it in UI code.
+- **Test data.** Launch test builds with an isolated `ARDIA_DATA_DIR` in a short private scratch directory. Never touch live profiles, sync folders, the general pasteboard, `~/Documents`, or `~/Desktop`. Scrub `Chromium/Singleton*` and `Chromium/ardia-profile-owner` and disable sync before launching on any copied profile.
+- **AI plugin.** Ship the first-party AI plugin as opt-in and use only public extension points. Phone exceptions (Browse for Me, Pinch to Summarize) are documented in `apps/phone/`.
 - **No attribution lines.** Commit messages and PR descriptions carry no `Co-Authored-By: Claude...`, `Generated with ...`, or session-link lines.
-- **Ship Ardia Dev by default.** In `jakobdkunz/ardia`, commit completed changes and push them directly to `origin/main` unless the user asks to keep them local or use a PR. No issue, PR, or separate release approval is needed. Each push runs **Custom build**. Verify the signed update appears in the fork's Sparkle feed (see `CUSTOM.md`). Upstream releases, unrelated deployments, and public posts still require an explicit request.
+- **Ship Ardia Dev by default.** In `jakobdkunz/ardia`, commit completed changes and push them directly to `origin/main` unless the user asks to keep them local or use a PR. No issue, PR, or separate release approval is needed. Each push runs **Custom build**. Upstream releases, unrelated deployments, and public posts still require an explicit request.
 
 ## Standard for Every Change
 
@@ -31,14 +31,13 @@ Every change must look right, fail gracefully, and pipe cleanly.
 - **Move fast & work in parallel.** Don't break work into artificial phases or ask about details you can decide. Run independent checks, builds, and subagents in parallel; only timing measurements run sequentially and interleaved with their control.
 - **Goals run until met.** A target ("until 10/10", "until green") continues iterating (fix -> measure -> re-check) until reached or blocked on a user decision.
 - **Every bug gets three questions.** Explain in the PR why the bug happened, why checks missed it, and where similar bugs may exist.
-- Only Claude Opus may use `sol-loop`.
 - **Dia parity.** Match Dia's UI and UX (`spec/dia-parity.md`, `spec/dia-spec.md`) with Arc's sidebar layout. High-frequency interactions stay instant and snappy with zero bounce or overshoot. Rare large transitions may use soft springs and glass.
 - **Verify on the real path when you can.** When the toolchain and compute are available and the user wants local verification, start fixes from a failing real-path test or real-input reproduction (`cua-driver` or `ARDIA_TEST_INPUT=1` control socket) and confirm it fails with the fix reverted. Otherwise, local verification is optional. Choose local checks in proportion to the change.
   - Rust (`crates/`): `scripts/gpui-checks.sh --touched fmt lint clippy test` (via `scripts/agent/run`); also run `--ci --runner ubuntu` when touching `cfg(not(macos))` paths.
   - Shared packages (`packages/`): `node apps/browser/src/conventions.test.mjs`, package tests, and `tsrs` typecheck.
   - Phone (`apps/phone`, `packages/phone`): build full iOS/Android app targets for native Swift/Kotlin changes; keep iPhone and Android at feature parity (`apps/phone/AGENTS.md`).
   - Security & telemetry: add boundary rows in `apps/browser/src/boundaries.json` for untrusted inputs, and add consent-gated counts/timings/error events (`crates/ardia-telemetry`) with zero URLs, titles, or free text.
-- **Clean git hygiene and manual merge on green gate.** Use a git worktree (`scripts/agent/worktree-setup <dir>`) for isolated PRs, keep per-agent `CARGO_TARGET_DIR` inside `target/<name>`, stage only your own hunks, never pipe `git push` through `tail`/`head`, avoid polling GitHub (use `scripts/agent/land --watch <pr>`), label `land` only when completely ready, and merge by hand (`gh pr merge <pr> --squash`) once the Land gate is green.
+- **Clean git hygiene and manual merge on green gate.** Use a git worktree (`scripts/agent/worktree-setup <dir>`) for isolated PRs, keep per-agent `CARGO_TARGET_DIR` inside `target/<name>`, stage only your own hunks, avoid polling GitHub (use `scripts/agent/land --watch <pr>`), label `land` only when completely ready, and merge by hand (`gh pr merge <pr> --squash`) once the Land gate is green.
 
 ## Guides & Skills Map
 
@@ -51,7 +50,7 @@ Load the relevant guide or skill on demand before starting work in that area:
 | Chromium engine builds, locks, CI, publishing, siso rescue | `.agents/guides/engine.md` |
 | Hidden instances, `cua-driver`, filming, frame analysis, glass parity, launch vars (optional local verification) | `.agents/guides/verification.md` |
 | Multi-OS test lab on Apple Silicon Macs (macOS arm64/x86_64, Tart Linux X11/Wayland, Windows 11 ARM64 VM) | `.agents/guides/test-lab.md` |
-| Worktrees, opt-in push guard, stacked PRs, PR media, landing, second-opinion reviews | `.agents/guides/git-and-prs.md` |
+| Worktrees, opt-in push guard, stacked PRs, PR media, landing | `.agents/guides/git-and-prs.md` |
 | Nightly/stable releases, perf gate, site deploys, symbolication | `.agents/guides/releasing.md` |
 | Phone (iOS + Android) rules & known gaps | `apps/phone/AGENTS.md` |
 | Ardia maintainer skills (`release`, `stats`) | `.agents/skills/<name>/SKILL.md` |
