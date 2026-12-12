@@ -5,6 +5,8 @@ description: Cut and ship an Ardia release end to end, stable or nightly — wri
 
 # Releasing Ardia
 
+For `jakobdkunz/ardia`, ship completed changes to Ardia Dev by default as described in `AGENTS.md` and `CUSTOM.md`. Push to the fork's `main` and verify **Custom build** and the live appcast. The upstream nightly and stable steps below only apply when explicitly requested.
+
 The Mac app on both channels, nightly and stable, is the GPUI app (`crates/ardia-app`), released from `main`. The
 React Native app, its smoke test, JS ratchet and perf gate live only on the `release/legacy-desktop` branch (the
 rollback path, below).
