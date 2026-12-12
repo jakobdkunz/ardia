@@ -1,6 +1,6 @@
 # Verification, Hidden Instances, and Visual Proof
 
-This guide is an optional local verification reference, not a prerequisite for pushing or opening a PR. CI builds and tests every PR; when the toolchain and compute are available and the person driving the session wants local verification, use it to start a fix from a failing test or real reproduction on the real code path (never a direct handler call or mock), confirm it fails again with the fix reverted, and finish every behavior change the user can notice with a real before/after video across every layout and mode it touches (lossless pixels and zoomed stills may sit beside it, never replace it). Pushing never waits on it, but landing does: the Land gate fails any PR that changes UI files until its description shows a before/after video or screenshots, and no label waives it ([Landing](landing.md#visual-proof)).
+Local verification is optional. When requested, start with a failing test or real input on the affected code path and confirm it fails again with the fix reverted. See [Landing](landing.md) for upstream PR checks.
 
 ## Picking a Proof Method
 
@@ -15,7 +15,7 @@ This guide is an optional local verification reference, not a prerequisite for p
 
 Every row above that the user can notice also ships a before/after video of the real interaction: static screenshots and test-output proof cards alone are standalone proof only for purely internal, non-user-visible changes (CI workflows, test-only flakes, build tooling, docs, dead-code refactors). Attach the video with `gh pr create --attach` or `gh pr edit --attach` ([PR media](git-and-prs.md#issues-vouching-pr-media-and-landing)), never through `media/*` branches or `visual-proof-waived`.
 
-Record the old build failing and the new build passing in the same state and crop, inspect the decoded frames yourself for clipped text, overlap, flicker, or staging bugs, and stitch them into one MP4 (Homebrew `ffmpeg` lacks `drawtext`, so render labels as PNGs and `overlay` them). Seed `session.json` before launch rather than sending shortcuts to change modes.
+For an optional visual comparison, record the old build failing and the new build passing in the same state and crop, inspect the decoded frames yourself for clipped text, overlap, flicker, or staging bugs, and stitch them into one MP4 (Homebrew `ffmpeg` lacks `drawtext`, so render labels as PNGs and `overlay` them). Seed `session.json` before launch rather than sending shortcuts to change modes.
 
 ## Never Steal Focus: Hidden Instances
 
@@ -97,7 +97,7 @@ Monitor application activation throughout. If Settings unexpectedly becomes fron
   The settled-input optimization falls back to ordinary wheel handling while a draw or callback is queued so the first wheel can use the new scroll range. In the GPUI pinned-list fixture, an outward wheel alongside a no-op callback adds one draw and a 250 ms interactive hold. With an already dirty refresh it adds the hold while the frame count stays at one. Record these cases separately from settled wheels.
 - **Motion totals**: report moving intervals separately from input that reaches a boundary. Trace cadence between active draws is not whole-scenario FPS. Keep startup outliers with their tab count and cache state, and distinguish fresh profiles from cold app or OS caches.
 - **Frame analysis**: use `scripts/agent/scan-recording.sh` at max native FPS plus zoomed crops ([Frame Analysis](#frame-analysis)) whenever inspecting screen recordings or verifying animations/flickers. Homebrew `ffmpeg` lacks `drawtext`; render captions as PNGs and overlay them.
-- **Before/after proof**: for any user-noticeable change it is a video; record old-failing and new-passing in identical state, stitch side-by-side or sequentially with `ffmpeg`, and watch your own frames for clipped/overlapping UI or staging bugs.
+- **Optional visual comparison.** Record old-failing and new-passing in identical state, stitch side-by-side or sequentially with `ffmpeg`, and watch your own frames for clipped/overlapping UI or staging bugs.
 
 ## Frame Analysis
 
