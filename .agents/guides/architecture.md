@@ -56,7 +56,7 @@ Engine files live in `engine/ardiacore/src/ardia/core` (macOS calls through `cra
 
 ## Product Design Decisions
 
-- **AI only through the plugin**: the base browser has no AI feature and runs no AI code. AI ships as a first-party Plugins v3 plugin (#2462, #2463), off until enabled, and anything it needs becomes a public extension point. Phone exceptions (Browse for Me and Pinch to Summarize) are documented in the phone docs.
+- **AI plugin**. The first-party Plugins v3 plugin (#2462, #2463) is off until enabled and uses only public extension points. Phone exceptions (Browse for Me and Pinch to Summarize) are documented in the phone docs.
 - **AI plugin UX**: reuse T3 Code's chat UX (timeline, streaming markdown, reasoning, work log, composer, copy, tables) with Ardia's Liquid Glass styling — only user messages and the composer use Liquid Glass; AI answers and the timeline run full width with no background; composer tab chips have equal top/left inset; the send button sits concentric inside the capsule end cap.
 - **Tab and sidebar UX (overrides legacy/Dia where they differ)**:
   - Long-hovering a dragged tab over another tab opens split view; its first menu option creates a tab group (toggleable in Settings). The hover timer starts immediately on hover and does not reset when the cursor stops.

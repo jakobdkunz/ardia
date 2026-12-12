@@ -212,10 +212,6 @@ Feature parity with Dia (everything but its AI) is tracked row by row in
 
 ## Sponsors
 
-Greptile reads every pull request before we do.
-
-<a href="https://www.greptile.com/?utm_source=oss_badge&utm_medium=readme&utm_campaign=greptile_for_open_source"><img src="https://www.greptile.com/badge.svg" alt="Greptile: The War on Bugs"></a>
-
 [Blacksmith](https://www.blacksmith.sh) runs our heaviest CI builds.
 
 Monthly donors who asked to be listed are on [ardia.dev](https://ardia.dev/#sponsors). [Chip in](https://ardia.dev/#donate) to join them.

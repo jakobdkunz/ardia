@@ -35,7 +35,6 @@
 # Targets default to chrome_framework (ArdiaCore's framework; the app's next build stages it, so say so).
 # --wait is how long to wait for the lock (locked's default: 500 s). A real build can take far longer than the
 # Bash tool's 10 minutes: run this with run_in_background and act on the notification.
-# Incremental only: never gn clean, gclient sync or touch out/ by hand (AGENTS.md).
 # CHROMIUM_SRC moves the tree (default ~/chromium-build/chromium_git/chromium/src), as for apply.sh and series.py.
 #
 # A second out dir beside the release one (the PGO pipeline, scripts/benchmarks/perf/speedometer.md):

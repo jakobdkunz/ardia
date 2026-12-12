@@ -42,7 +42,7 @@ The fork opens the same data folder as the installed Ardia (`~/Library/Applicati
 - Each build is published as a GitHub release (`build-<UTC timestamp>`) with `Ardia-<build>.zip` and `appcast.xml`. The 10 newest are kept.
 - The app checks `releases/latest/download/appcast.xml` with Sparkle, Ardia's built-in updater. Use **Check for Updates…** to check immediately.
 
-Push completed changes directly to the fork's `main` by default. After **Custom build** succeeds, confirm the latest release tag points to the pushed commit and the [live appcast](https://github.com/jakobdkunz/ardia/releases/latest/download/appcast.xml) lists the same timestamp in `sparkle:version`. Consecutive builds can share the same display version.
+Push completed changes directly to the fork's `main` by default. The [live appcast](https://github.com/jakobdkunz/ardia/releases/latest/download/appcast.xml) identifies builds by their UTC timestamp in `sparkle:version`. Consecutive builds can share the same display version.
 
 `scripts/custom/package.sh` adds Sparkle and the feed to the built app, signs it, and writes the appcast. Its inputs live in the repository's Actions secrets:
 

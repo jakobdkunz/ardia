@@ -38,8 +38,6 @@ behave more like Dia is almost always welcome. A change that restyles it to tast
 
 Out of scope:
 
-- **AI features in the base browser.** AI ships only as a first-party Plugins v3 plugin (#2462, #2463), off
-  until the user enables it. Dia's AI rows in `spec/dia-parity.md` stay ⏸ until the plugin ships them.
 - **Accounts or sign-in of our own.** Sync goes through the user's iCloud Drive and nothing else.
 - **Telemetry that carries browsing data.** Crash reports are opt-in and never include sites or searches.
 
@@ -198,8 +196,8 @@ a PR use neutral pages, never someone's feed or personal data.
 
 ## Engine changes
 
-Chromium builds are incremental. Never run `gn clean` or `gclient sync` on a tree you care about, and don't delete
-`out/`: a full rebuild costs about five hours. Patches go in `engine/patches/` in the order `engine/patches/series`
+Chromium builds are incremental. Never run `gn clean` or `gclient sync`. A full rebuild costs about five hours.
+Patches go in `engine/patches/` in the order `engine/patches/series`
 gives, and our Chrome-side code lives in `engine/chromium` and `engine/ardiacore`. `spec/engine/build.md` covers
 both. A PR that changes `engine/` means the next release publishes a new prebuilt engine, so say so in the
 description.
@@ -252,7 +250,7 @@ issue.
   `Closes #<issue>` from the description itself.
 - **Bug fixes and features.** Anyone can send either. A feature still has to fit
   [What we will and won't take](#what-we-will-and-wont-take): it makes Ardia behave more like Dia, or Arc for the
-  sidebar, and puts no AI in the base browser.
+  sidebar.
 - **One problem per PR.** Fix one problem and include everything that fix needs: code, tests, docs. Cleanup,
   refactors and a second fix go in their own PRs. Describe the change the way a user would notice it ("dragging a
   tab onto another groups them").
@@ -262,9 +260,7 @@ issue.
   failing check before and the passing one after. You don't need a local build to open the PR: push it, let CI
   build and test it (once a maintainer starts it, if you aren't vouched), and add screenshots or a video once you
   or a maintainer can build it.
-- **Handle the review bots.** Greptile reviews every PR, and CodeRabbit joins once a maintainer starts it. Fix or
-  answer each comment and resolve its thread.
-- **`ready` and `incomplete`.** A PR is `ready` when it has a screenshot or video, no open bot threads, no conflicts
+- **`ready` and `incomplete`.** A PR is `ready` when it has a screenshot or video, no conflicts
   with `main` and no failed check (the Land gate doesn't count: it only says whether a maintainer can land the PR).
   Otherwise it is `incomplete`. The labels update on every push and once a day;
   comment `/recheck` to update them now. We look at `ready` PRs first.
@@ -280,7 +276,7 @@ issue.
   is `.github/VOUCHED.td`; collaborators and bots always count as vouched. Being vouched means your builds run
   without a maintainer and the 3-at-a-time limits are off, so it follows a few good pull requests, not a first one. A maintainer comments `vouch` on your issue or
   pull request (`vouch @you` on someone else's), which adds you to the list until a maintainer removes you. Until
-  then your PR carries `vouch:unvouched`, and every CI check (builds, tests and lint) and CodeRabbit wait until a
+  then your PR carries `vouch:unvouched`, and every CI check (builds, tests and lint) waits until a
   maintainer vouches for you or starts them with the `run-ci` label; you don't need to push again.
 - **Denouncing is for spam and abuse.** A maintainer does it by hand. No automation denounces anyone, and breaking a
   rule on this page never does. Apart from quiet PRs closing, it is the only thing that closes pull requests and
@@ -304,13 +300,9 @@ follow `apps/site/src/content/release-notes/README.md`. The site has to look rig
 ## Working with a coding agent
 
 Plenty of Ardia was written by agents, so using one is fine. Point it at `AGENTS.md` and `.agents/guides/architecture.md`
-first. Those files hold the owner's standing rules (hidden test instances, no focus stealing, isolated builds, the
-no-comments rule), and they're why a change goes in without a long back-and-forth. Your own instructions to the agent
-come first: if you tell it to skip local builds, it pushes and lets CI check the change, and it never needs a full
-local app build or the full toolchain to open a PR. If you want a second opinion on risky logic (races, object
-lifetimes, security, migrations, sync), ask for one with the provider and model of your choice, and reproduce each
-finding before acting on it; an agent doesn't start another provider's model unless you ask. The local multi-agent
-guards (`scripts/agent/guard-git`, `scripts/agent/guard-kill` and a pre-push hook) are off unless you turn them on
+first. They cover isolated builds and the no-comments rule. Your own instructions to the agent come first.
+If you tell it to skip local builds, it pushes and lets CI check the change. It never needs a full local app build
+or the full toolchain to open a PR. The local multi-agent guards (`scripts/agent/guard-git`, `scripts/agent/guard-kill` and a pre-push hook) are off unless you turn them on
 with `scripts/agent/guard-launch --enable`. Check the agent's diff yourself before you open the PR. You're the one
 answering for it. End the PR description with the model and harness that did the work.
 
