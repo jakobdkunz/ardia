@@ -2136,25 +2136,12 @@ pub fn dropped_file_urls(paths: &[std::path::PathBuf]) -> Vec<String> {
         .collect()
 }
 
-fn is_web_drop(url: &str) -> bool {
-    let lower = url.to_ascii_lowercase();
-    let rest = lower
-        .strip_prefix("https://")
-        .or_else(|| lower.strip_prefix("http://"));
-    rest.and_then(|r| r.chars().next())
-        .is_some_and(|c| c != '/' && !c.is_whitespace())
-}
-
 pub fn dropped_item_urls(items: &gpui::ExternalItems) -> Vec<String> {
+    use crate::window::page_overlays::web_url;
+
     let mut urls = dropped_file_urls(items.paths());
-    urls.extend(
-        items
-            .urls()
-            .iter()
-            .map(|url| url.trim().to_owned())
-            .filter(|url| is_web_drop(url)),
-    );
-    if urls.is_empty() {
+    urls.extend(items.urls().iter().filter_map(|url| web_url(url)));
+    if items.urls().is_empty() && items.paths().is_empty() {
         urls.extend(dropped_text_url(items.text()));
     }
     distinct_urls(urls)
@@ -2165,7 +2152,8 @@ fn dropped_text_url(text: Option<&str>) -> Option<String> {
     if raw.chars().any(char::is_whitespace) {
         return None;
     }
-    ardia_state::omnibox::url::fixup_url(raw).filter(|url| is_web_drop(url))
+    ardia_state::omnibox::url::fixup_url(raw)
+        .and_then(|url| crate::window::page_overlays::web_url(&url))
 }
 
 pub fn distinct_urls(urls: Vec<String>) -> Vec<String> {
@@ -5776,6 +5764,14 @@ pub(super) mod tests {
                 "https://example.com/a".to_owned(),
                 "https://example.com/b".to_owned()
             ],
+        );
+        assert!(
+            dropped_item_urls(&gpui::ExternalItems {
+                urls: vec!["javascript:alert(1)".into(), "https://bad host/".into()],
+                text: Some("example.test".into()),
+                ..Default::default()
+            })
+            .is_empty()
         );
         let text_only = dropped_item_urls(&gpui::ExternalItems {
             paths: Vec::new(),
