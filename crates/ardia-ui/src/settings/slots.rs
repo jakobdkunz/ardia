@@ -11,7 +11,7 @@ fn pane_key(pane: Pane) -> Option<&'static str> {
         Pane::Automations => "automations",
         Pane::Shortcuts => "shortcuts",
         Pane::Advanced => "advanced",
-        Pane::Plugins => return None,
+        Pane::Plugins | Pane::Special => return None,
     })
 }
 
