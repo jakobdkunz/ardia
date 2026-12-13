@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Turn a built Ardia.app into an auto-updating release: add Sparkle and the fork's update feed, sign it with the
-# fork's own certificate, zip it, and write a one-item appcast.
-#   scripts/custom/package.sh <Ardia.app> <out dir>
-# Environment:
-#   BUILD             numeric CFBundleVersion, rising with every release
-#   FEED_URL          where the app looks for appcast.xml
-#   DOWNLOAD_PREFIX   URL the zip is published under (ends in /)
-#   SIGN_IDENTITY     code signing identity name
-#   SIGN_KEYCHAIN     keychain that holds it
-#   SPARKLE_KEY_FILE  Sparkle EdDSA private key
 set -euo pipefail
 
 app="${1:?usage: package.sh <Ardia.app> <out dir>}"

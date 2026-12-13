@@ -346,7 +346,13 @@ pub fn mac_data_folder(bundle_id: Option<&str>) -> String {
     };
     bundle_id
         .filter(usable)
-        .map(|id| if id == DEV_BUNDLE_ID { RELEASE_BUNDLE_ID } else { id })
+        .map(|id| {
+            if id == DEV_BUNDLE_ID {
+                RELEASE_BUNDLE_ID
+            } else {
+                id
+            }
+        })
         .map_or_else(|| DEV_DATA_FOLDER.to_owned(), str::to_owned)
 }
 

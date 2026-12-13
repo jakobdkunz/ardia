@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Rebase this fork onto the newest upstream commit whose macOS engine is published.
-#   scripts/custom/update.sh           fetch, rebase main, print the result
-#   scripts/custom/update.sh --base    only print the base commit it would use
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -10,7 +7,7 @@ git fetch -q upstream main
 published() {
   local key
   key="$(engine/engine-key.sh --platform macos "$1" 2>/dev/null)" || return 1
-  git show "upstream/main:packages/ardiacore/prebuilt-engines.tsv" | grep -q "^$key"
+  git grep -q "^$key[[:space:]]" upstream/main main -- packages/ardiacore/prebuilt-engines.tsv
 }
 
 base=""

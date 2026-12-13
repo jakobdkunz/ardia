@@ -8,10 +8,6 @@ pub const HALF_HOUR_SECONDS: f64 = 30.0 * 60.0;
 const NAME_LIMIT: usize = 64;
 const DEVELOPER_LIMIT: usize = 80;
 pub const PATH_LIMIT: usize = 1024;
-/// Ardia's own Team ID. This fork is signed with a different one, so without this the official
-/// `ardia` command (signed by Ardia) is only an approved program: its DevTools token is tied to
-/// the control connection it asked on, `ardia browse` closes that connection before it uses the
-/// token, and every browse command failed with "Ardia isn't running".
 pub const UPSTREAM_ARDIA_TEAM: &str = "U5L5T3NGVV";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
