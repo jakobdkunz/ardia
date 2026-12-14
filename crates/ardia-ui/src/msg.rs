@@ -206,7 +206,6 @@ pub enum Msg {
         alternate: bool,
     },
     UrlHover(bool),
-    UrlButtonsHover(bool),
     CloseOverlays,
     Menu(Option<(MenuTarget, Point<Pixels>)>),
     RefineMenu {

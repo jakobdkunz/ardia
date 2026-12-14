@@ -1366,18 +1366,6 @@ pub(crate) fn sidebar_field_items(
     trailing_items(casting, actions, slots)
 }
 
-pub fn sidebar_field_has_accessories(c: &Chrome) -> bool {
-    let Some(tab) = c.active else {
-        return false;
-    };
-    let feed = crate::content::toolbar_extensions::feed_from_host(
-        c.host.as_ref(),
-        &c.window.id,
-        Some(&tab.id),
-    );
-    feed.casting.contains(&tab.id) || !feed.actions_of(&c.window.profile_id).is_empty()
-}
-
 pub fn sidebar_field_accessories(
     c: &Chrome,
     shown: bool,

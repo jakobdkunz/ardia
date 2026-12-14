@@ -21,7 +21,9 @@ Changed from Ardia (shown in Special › Changed from Ardia and in their usual p
 - **Add new tabs** gains *Above the current tab* (`newTabPosition: "aboveCurrent"`).
 - **Sleeping and unloaded tabs** can fade the title, the icon, or both (`fadeSleepingIcons` + `strikeSleepingTabs`).
 
-Also: the Downloads button shows an Arc-style spinning progress badge while something downloads.
+In Hover mode, pointing anywhere on the sidebar address bar reveals Copy URL or Bookmark, Site Controls, and pinned extensions. Extra extensions stay in the overflow menu when space is tight.
+
+The Downloads button shows an Arc-style spinning progress badge while something downloads.
 
 The control socket also fully trusts programs signed with Ardia's Team ID (`U5L5T3NGVV`), as official Ardia does, because the fork is signed with a different team. Without it the official `ardia` command is only an approved program and `ardia browse` can't connect (`crates/ardia-app/src/control_peer.rs`: `UPSTREAM_ARDIA_TEAM`).
 

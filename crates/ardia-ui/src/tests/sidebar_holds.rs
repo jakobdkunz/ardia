@@ -106,7 +106,7 @@ fn narrow_sidebar_keeps_pinned_extensions_reachable(cx: &mut TestAppContext) {
         },
     );
     browser.redraw(cx);
-    point_at(&browser, cx, "arc-address-actions");
+    point_at(&browser, cx, "arc-address");
     let button = browser.bounds(cx, "toolbar-action:fixture").expect("pin");
     let field = browser.bounds(cx, "arc-address").expect("field");
     let url = browser.bounds(cx, "arc-address-text").expect("URL");
@@ -445,15 +445,9 @@ fn the_empty_tabs_sidebar_field_shows_pinned_extensions_and_counts_presses(
     browser.redraw(cx);
     assert!(
         browser.bounds(cx, "sidebar-field-extensions").is_none(),
-        "hover mode hides them until the trailing edge is pointed at"
+        "hover mode hides them until the field is hovered"
     );
     point_at(&browser, cx, "arc-address");
-    assert!(
-        browser.bounds(cx, "sidebar-field-extensions").is_none(),
-        "pointing at the placeholder text keeps extensions tucked away"
-    );
-    assert!(browser.bounds(cx, "field-actions-hint").is_some());
-    point_at(&browser, cx, "arc-address-actions");
     assert!(browser.bounds(cx, "sidebar-field-extensions").is_some());
     let _ = sharing.taken();
     browser.click(cx, "sidebar-field-extensions");
@@ -476,9 +470,7 @@ fn a_pages_sidebar_field_shows_them_too_without_counting_empty_tab_presses(
 }
 
 #[gpui::test]
-fn sidebar_address_field_keeps_url_clickable_on_left_and_reveals_capped_actions_on_right(
-    cx: &mut TestAppContext,
-) {
+fn hovering_the_url_reveals_sidebar_actions_and_keeps_the_url_clickable(cx: &mut TestAppContext) {
     let extensions: Vec<ExtensionItem> = ["a", "b", "c", "d"]
         .into_iter()
         .enumerate()
@@ -495,6 +487,7 @@ fn sidebar_address_field_keeps_url_clickable_on_left_and_reveals_capped_actions_
     let browser = Browser::open_with(cx, |host| host.set_extensions(extensions));
     setting(&browser, cx, "addressBar", "sidebar");
     setting(&browser, cx, "addressBarButtons", "hover");
+    super::support::setting(&browser, cx, "copyUrlButton", true);
     browser.new_tab(cx, "https://github.com/ardia-browser/ardia");
     browser.redraw(cx);
 
@@ -505,18 +498,16 @@ fn sidebar_address_field_keeps_url_clickable_on_left_and_reveals_capped_actions_
     visual.run_until_parked();
     browser.redraw(cx);
 
-    assert!(
-        browser.bounds(cx, "field-actions-hint").is_some(),
-        "hovering the URL side shows the quiet trailing hint"
-    );
-    assert!(
-        browser.bounds(cx, "field-site-trailing").is_none(),
-        "hovering the URL side must not spawn action buttons under the pointer"
-    );
-    assert!(
-        browser.bounds(cx, "sidebar-field-extensions").is_none(),
-        "hovering the URL side must not spawn extension buttons under the pointer"
-    );
+    for action in [
+        "field-copy",
+        "field-site-trailing",
+        "sidebar-field-extensions",
+    ] {
+        assert!(
+            browser.bounds(cx, action).is_some(),
+            "{action} on URL hover"
+        );
+    }
 
     visual.simulate_click(url_left, Modifiers::none());
     visual.run_until_parked();
@@ -534,8 +525,8 @@ fn sidebar_address_field_keeps_url_clickable_on_left_and_reveals_capped_actions_
     });
     browser.redraw(cx);
 
-    point_at(&browser, cx, "arc-address-actions");
-    assert!(browser.bounds(cx, "field-site-trailing").is_some());
+    point_at(&browser, cx, "arc-address");
+    point_at(&browser, cx, "field-site-trailing");
     assert!(
         browser.bounds(cx, "toolbar-extensions").is_some(),
         "excess pinned extensions collapse into the single overflow button"
@@ -558,7 +549,7 @@ fn sidebar_address_field_keeps_url_clickable_on_left_and_reveals_capped_actions_
     visual.run_until_parked();
     browser.redraw(cx);
     assert!(
-        browser.bounds(cx, "field-site-trailing").is_none(),
-        "moving back onto the URL text collapses trailing buttons"
+        browser.bounds(cx, "field-site-trailing").is_some(),
+        "moving back onto the URL text keeps the buttons visible"
     );
 }

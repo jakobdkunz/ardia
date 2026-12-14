@@ -390,16 +390,8 @@ fn hover_field_and_find(
     let field_bounds = browser
         .bounds(cx, field)
         .unwrap_or_else(|| panic!("{field} missing"));
-    let hover_at = if field == SIDEBAR.field && target != field {
-        browser
-            .bounds(cx, "arc-address-actions")
-            .unwrap_or(field_bounds)
-            .center()
-    } else {
-        field_bounds.center()
-    };
     let mut visual = VisualTestContext::from_window(browser.handle.into(), cx);
-    visual.simulate_mouse_move(hover_at, None, Modifiers::none());
+    visual.simulate_mouse_move(field_bounds.center(), None, Modifiers::none());
     visual.run_until_parked();
     browser.redraw(cx);
     let target_bounds = browser
@@ -534,18 +526,12 @@ fn run_case(cx: &mut TestAppContext, case: Case) {
         }
         CloseAt::FieldCenter => field_center,
     };
-    let sidebar_left_close = *bar == SIDEBAR && matches!(case.close, CloseAt::FieldLeft);
-    let mut watched_selectors =
-        if case.page.is_empty() || (sidebar_left_close && case.target.is_some()) {
-            Vec::new()
-        } else if sidebar_left_close {
-            vec!["url-trail-shown"]
-        } else {
-            vec!["url-trail-shown", bar.copy, bar.site_controls]
-        };
-    if !sidebar_left_close {
-        watched_selectors.extend(case.watch);
-    }
+    let mut watched_selectors = if case.page.is_empty() {
+        Vec::new()
+    } else {
+        vec!["url-trail-shown", bar.copy, bar.site_controls]
+    };
+    watched_selectors.extend(case.watch);
     let spec = FlickerSpec {
         name,
         field_selector: bar.field,
@@ -762,10 +748,6 @@ fn clicking_outside_search_bar_to_close_popover_collapses_cleanly_without_stuck_
         assert!(
             !browser.view(cx, |v| v.ui().url_hover),
             "{mode}: url_hover must clear when dismissed from outside"
-        );
-        assert!(
-            !browser.view(cx, |v| v.ui().url_buttons_hover),
-            "{mode}: url_buttons_hover must clear when dismissed from outside"
         );
         for collapsed in [button, "url-trail-shown"] {
             assert!(

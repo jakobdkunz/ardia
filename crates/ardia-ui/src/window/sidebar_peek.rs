@@ -311,7 +311,6 @@ impl BrowserWindowView {
         if outcome.crossed {
             self.ui.edge = false;
             self.ui.url_hover = false;
-            self.ui.url_buttons_hover = false;
         }
         self.apply_sidebar_edge(outcome, window, cx);
     }
@@ -371,7 +370,6 @@ impl BrowserWindowView {
         self.sidebar_edge.timer = None;
         if self.sidebar_edge.peek.due(at, held) {
             self.ui.url_hover = false;
-            self.ui.url_buttons_hover = false;
             self.update_peek(window, cx);
         }
     }
@@ -388,7 +386,6 @@ impl BrowserWindowView {
         self.sidebar_edge.timer = None;
         self.sidebar_edge.peek.disable();
         self.ui.url_hover = false;
-        self.ui.url_buttons_hover = false;
         ardia_telemetry::counts::count("sidebar_full_screen_peek_dismissals");
         self.update_peek(window, cx);
         true

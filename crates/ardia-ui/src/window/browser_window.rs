@@ -1692,17 +1692,8 @@ impl BrowserWindowView {
             Msg::CloseOverlays => self.dismiss(window, cx),
             Msg::TogglePopover(popover) => self.toggle_popover(popover, window, cx),
             Msg::UrlHover(hovered) => {
-                if self.ui.url_hover != hovered || (!hovered && self.ui.url_buttons_hover) {
+                if self.ui.url_hover != hovered {
                     self.ui.url_hover = hovered;
-                    if !hovered {
-                        self.ui.url_buttons_hover = false;
-                    }
-                    cx.notify();
-                }
-            }
-            Msg::UrlButtonsHover(hovered) => {
-                if self.ui.url_buttons_hover != hovered {
-                    self.ui.url_buttons_hover = hovered;
                     cx.notify();
                 }
             }
@@ -5854,13 +5845,6 @@ impl BrowserWindowView {
             };
             if over_field {
                 self.ui.url_hover = true;
-            }
-            if sidebar_address_visible {
-                self.ui.url_buttons_hover =
-                    crate::window::hover_hold::pointer_in_sidebar_field_actions(
-                        self.window_id.as_str(),
-                        pos,
-                    );
             }
             self.ui.overlay_closed_epoch =
                 crate::primitives::hover_fill::note_overlay_closed(self.gpui_window);
