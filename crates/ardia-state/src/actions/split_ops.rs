@@ -123,6 +123,7 @@ impl Tx<'_> {
                 url,
                 profile: Some(lead.profile_id.clone()),
                 opener: Some(anchor.clone()),
+                keep_with_opener: true,
                 background: true,
                 index,
                 pin,

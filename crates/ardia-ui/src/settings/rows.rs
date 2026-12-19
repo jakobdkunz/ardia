@@ -1296,6 +1296,9 @@ pub const ROWS: &[Row] = &[
     row("special.simpleTabHoverMenu", Special, "Tabs", "Simple tab hover menu", Toggle("simpleTabHoverMenu"))
         .says("Leaves out the pin, bookmark and split buttons and shows the whole title.")
         .keys("tab hover menu card pin bookmark title full whole simple"),
+    row("special.linksFollowNewTabPosition", Special, "Tabs", "Use “Add new tabs” for links", Toggle("linksFollowNewTabPosition"))
+        .says("Links that open in new tabs use the same position as ⌘T.")
+        .keys("open link in new tab position order above below top bottom current background foreground cmd click middle click target blank"),
     row("special.openDownloadsOnStart", Special, "Downloads", "Open downloads when a download starts", Toggle("openDownloadsOnStart"))
         .says("Downloads that ask you to keep or discard them still open it.")
         .keys("downloads tray panel popover auto open automatically start"),
@@ -1747,6 +1750,7 @@ mod tests {
             ("reopen pinned", "tabs.pinnedTabsReopenAtPinnedUrl"),
             ("pinned", "tabs.pinnedTabsReopenAtPinnedUrl"),
             ("unused tabs", "advanced.sleepUnusedTabsAfter"),
+            ("link position", "special.linksFollowNewTabPosition"),
             ("mouse gestures", "shortcuts.mouseGestures"),
             ("mouse gesture", "shortcuts.mouseGestures"),
             ("right drag", "shortcuts.mouseGestures"),

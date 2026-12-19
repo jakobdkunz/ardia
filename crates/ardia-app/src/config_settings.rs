@@ -173,6 +173,7 @@ pub const DESCRIBED: &[(&str, &str)] = &[
     ("copyUrlButton", "must be true or false"),
     ("commandBarSiteButton", "must be true or false"),
     ("simpleTabHoverMenu", "must be true or false"),
+    ("linksFollowNewTabPosition", "must be true or false"),
     (
         "commandBarWidth",
         "must be a number from 350 to 1200, or null",

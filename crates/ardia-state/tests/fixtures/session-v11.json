@@ -806,6 +806,7 @@
   "commandBarSiteButton": true,
   "commandBarWidth": null,
   "simpleTabHoverMenu": false,
+  "linksFollowNewTabPosition": false,
   "restoreSession": true,
   "restoreTabsUnloaded": false,
   "searchEngine": "google",

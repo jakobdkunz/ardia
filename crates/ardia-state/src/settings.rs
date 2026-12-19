@@ -527,6 +527,7 @@ settings! {
     command_bar_site_button: "commandBarSiteButton" => bool = true, any, true;
     command_bar_width: "commandBarWidth" => Option<f64> = None, command_bar_width, true;
     simple_tab_hover_menu: "simpleTabHoverMenu" => bool = false, any, true;
+    links_follow_new_tab_position: "linksFollowNewTabPosition" => bool = false, any, true;
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -936,7 +937,7 @@ mod tests {
         keys.dedup();
         assert_eq!(keys.len(), SETTINGS.len());
         assert_eq!(Settings::from_value(Some(&Value::Object(fields))), defaults);
-        assert_eq!(SETTINGS.len(), 154);
+        assert_eq!(SETTINGS.len(), 155);
         assert_eq!(SETTINGS.iter().filter(|s| !s.config_file).count(), 18);
     }
 

@@ -147,6 +147,28 @@ fn genius_opens_cmd_t_after_the_active_tab_until_the_user_chooses_a_position() {
 }
 
 #[test]
+fn background_links_follow_the_effective_genius_position_until_grouping_is_requested() {
+    let (mut w, win, ids) = strip(TabStripMode::Genius, &["a", "b", "c"]);
+    set(
+        &mut w,
+        SettingsPatch::new().set("linksFollowNewTabPosition", true),
+    );
+    w.open_child(&win, &ids[0], "x.com", true);
+    w.open_child(&win, &ids[0], "y.com", true);
+    assert_eq!(names(&w, &win), ["a", "y", "x", "b", "c"]);
+    set(
+        &mut w,
+        SettingsPatch::new()
+            .set("newTabPosition", NewTabPosition::Bottom)
+            .set("cmdClickCreatesTabGroup", true),
+    );
+    let child = w.open_child(&win, &ids[0], "z.com", true);
+    let group = w.state.group_of(child.as_str()).expect("a link group");
+    assert_eq!(group.tab_ids, [ids[0].clone(), child]);
+    check_invariants(&w.state);
+}
+
+#[test]
 fn genius_returns_to_the_source_when_you_close_a_link_tab_you_never_left() {
     let (mut w, win, ids) = strip(TabStripMode::Genius, &["a", "b", "c", "d"]);
     let b = ids[1].clone();

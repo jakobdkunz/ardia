@@ -602,6 +602,7 @@ pub fn reload_click(tab: &Tab, loading: bool, platform: bool, shift: bool) -> Ms
                 url: Some(tab.url.clone()),
                 profile: Some(tab.profile_id.clone()),
                 opener: Some(tab.id.clone()),
+                keep_with_opener: true,
                 background: true,
                 ..NewTab::default()
             },

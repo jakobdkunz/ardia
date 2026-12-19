@@ -14,6 +14,7 @@ All of these live in **Settings › Special**.
 | Offer to switch to open tabs | `switchToOpenTabs` | **off** |
 | A trailing space means search | `trailingSpaceSearches` | **on** |
 | Simple tab hover menu | `simpleTabHoverMenu` | off |
+| Use “Add new tabs” for links | `linksFollowNewTabPosition` | off |
 | Open downloads when a download starts | `openDownloadsOnStart` | **off** |
 
 Changed from Ardia (shown in Special › Changed from Ardia and in their usual place):

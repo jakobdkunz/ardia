@@ -354,6 +354,7 @@ impl AppCoordinator {
             tab: NewTab {
                 url: Some(format!("view-source:{}", page.url)),
                 opener: Some(tab.clone()),
+                keep_with_opener: true,
                 profile: Some(page.profile_id.clone()),
                 ..NewTab::default()
             },

@@ -356,6 +356,51 @@ fn new_tabs_follow_the_position_setting_and_their_opener() {
 }
 
 #[test]
+fn links_can_follow_the_new_tab_position_without_losing_their_opener() {
+    for background in [false, true] {
+        for (position, index) in [
+            (NewTabPosition::Top, 0),
+            (NewTabPosition::AboveCurrent, 1),
+            (NewTabPosition::NextToCurrent, 2),
+            (NewTabPosition::Bottom, 3),
+        ] {
+            let mut e = Env::new();
+            let [source, _] = e.tabs(["source.com", "last.com"]);
+            e.activate(&source);
+            e.set("linksFollowNewTabPosition", true);
+            e.set("newTabPosition", position);
+            let link = e.w.open_child(&e.win, &source, "link.com", background);
+            assert_eq!(
+                e.index_of(&link),
+                index,
+                "{position:?}, background={background}"
+            );
+            assert_eq!(e.tab_of(&link).link_opener_id.as_ref(), Some(&source));
+            assert_eq!(e.active(), if background { source } else { link });
+            e.check();
+        }
+    }
+}
+
+#[test]
+fn link_position_keeps_pins_and_existing_groups_in_place() {
+    let mut e = Env::new();
+    let [pin, a, b, last] = e.tabs(["pin.com", "a.com", "b.com", "last.com"]);
+    e.pin(&pin, TabPin::Row);
+    let group = e.group(&[&a, &b], "Group");
+    e.set("linksFollowNewTabPosition", true);
+    e.set("newTabPosition", NewTabPosition::Bottom);
+    e.activate(&pin);
+    let first = e.w.open_child(&e.win, &pin, "first.com", true);
+    e.activate(&a);
+    let second = e.w.open_child(&e.win, &a, "second.com", false);
+    assert_eq!(e.order()[0], pin);
+    assert_eq!(&e.order()[2..], ids(&[&a, &b, &last, &first, &second]));
+    assert_eq!(e.s().groups[&group].tab_ids, ids(&[&a, &b]));
+    e.check();
+}
+
+#[test]
 fn new_tabs_can_go_above_the_current_tab() {
     let mut e = Env::new();
     let [a, b] = e.tabs(["a.com", "b.com"]);

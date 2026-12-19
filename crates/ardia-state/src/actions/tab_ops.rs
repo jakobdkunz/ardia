@@ -47,10 +47,6 @@ impl Tx<'_> {
             .filter(|_| !spec.background)
             .and_then(|id| self.shown_top_app(id));
         let id = self.ids.tab();
-        let opener = spec
-            .opener
-            .clone()
-            .filter(|_| w.kind != WindowKind::LittleArdia);
         let inherited_container = spec.container.clone().or_else(|| {
             spec.opener
                 .as_ref()
@@ -102,6 +98,15 @@ impl Tx<'_> {
         tab.live.opened_by_page = spec.by_page;
         tab.close_return_to = shown_top_app.filter(|_| tab.pin.is_none());
         tab.unseen = spec.background;
+        let create_group =
+            spec.background && !spec.opens_split && self.s.settings.cmd_click_creates_tab_group;
+        let follow_position = self.s.settings.links_follow_new_tab_position
+            && (spec.opener.is_some() || spec.by_page)
+            && !spec.keep_with_opener
+            && !spec.opens_split
+            && spec.index.is_none()
+            && spec.after.is_none()
+            && !create_group;
         let index =
             spec.index.unwrap_or_else(|| {
                 let same_profile =
@@ -128,6 +133,8 @@ impl Tx<'_> {
                     w.tab_ids.contains(id) && same_profile(id) && self.lane_of(id) == 2
                 }) {
                     self.outside_split(&w, self.after_panes_in_section(&w, after))
+                } else if follow_position {
+                    self.arrival_index(&w, &profile)
                 } else {
                     self.insertion_index(&w, &tab, spec.background)
                 }
@@ -141,8 +148,11 @@ impl Tx<'_> {
                 .entry(profile.clone())
                 .or_insert_with(|| id.clone());
         }
-        if let Some(opener) = opener {
-            self.group_with_opener(&id, &opener, spec.background && !spec.opens_split);
+        if !follow_position
+            && w.kind != WindowKind::LittleArdia
+            && let Some(opener) = &spec.opener
+        {
+            self.group_with_opener(&id, opener, create_group);
         }
         self.reorder_window(window);
         if !spec.background {
@@ -161,7 +171,7 @@ impl Tx<'_> {
         }
     }
 
-    fn group_with_opener(&mut self, id: &TabId, opener: &TabId, background: bool) {
+    fn group_with_opener(&mut self, id: &TabId, opener: &TabId, creates: bool) {
         let (Some(tab), Some(source)) = (self.s.tabs.get(id), self.s.tabs.get(opener)) else {
             return;
         };
@@ -172,7 +182,6 @@ impl Tx<'_> {
             return;
         }
         let profile = tab.profile_id.clone();
-        let creates = background && self.s.settings.cmd_click_creates_tab_group;
         if self.s.in_pinned_container(opener.as_str()) {
             let gathered = self
                 .s

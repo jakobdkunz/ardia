@@ -135,6 +135,7 @@ pub const CONFIG_SETTING_KEYS: &[&str] = &[
     "copyUrlButton",
     "commandBarSiteButton",
     "simpleTabHoverMenu",
+    "linksFollowNewTabPosition",
     "commandBarWidth",
 ];
 

@@ -1844,5 +1844,14 @@
   "default": false,
   "writable": true,
   "synced": true
+ },
+ {
+  "key": "linksFollowNewTabPosition",
+  "schema": {
+   "type": "boolean"
+  },
+  "default": false,
+  "writable": true,
+  "synced": true
  }
 ]
