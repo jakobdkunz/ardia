@@ -367,7 +367,7 @@ impl TabHoverCard {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .text_size(px(13.))
+                            .text_size(px(crate::primitives::tokens::type_size::body()))
                             .line_height(px(18.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(p.text)
