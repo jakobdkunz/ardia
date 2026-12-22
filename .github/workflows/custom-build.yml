@@ -112,13 +112,15 @@ jobs:
           build="$(date -u +%Y%m%d%H%M)"
           echo "BUILD=$build" >> "$GITHUB_ENV"
           key="$RUNNER_TEMP/sparkle.key"
+          trap 'rm -f "$key"' EXIT
+          umask 077
           printf '%s' "$SPARKLE_ED_PRIVATE_KEY" > "$key"
+          unset SPARKLE_ED_PRIVATE_KEY
           BUILD="$build" \
           FEED_URL="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/appcast.xml" \
           DOWNLOAD_PREFIX="https://github.com/$GITHUB_REPOSITORY/releases/download/build-$build/" \
           SPARKLE_KEY_FILE="$key" \
-            scripts/custom/package.sh "$RUNNER_TEMP/app/Ardia.app" "$RUNNER_TEMP/dist"
-          rm "$key"
+            /usr/bin/nice -n 19 scripts/custom/package.sh "$RUNNER_TEMP/app/Ardia.app" "$RUNNER_TEMP/dist"
       - name: Release
         if: steps.sync.outputs.build == 'true'
         run: |
@@ -129,8 +131,9 @@ jobs:
             echo
             echo "Upstream Ardia: $(git log -1 --format='%h %cd %s' --date=short "$base")"
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "build-$BUILD" \
-            "$RUNNER_TEMP/dist/Ardia-$BUILD.zip" "$RUNNER_TEMP/dist/appcast.xml" \
+          shopt -s nullglob
+          assets=("$RUNNER_TEMP/dist/Ardia-$BUILD.zip" "$RUNNER_TEMP/dist/appcast.xml" "$RUNNER_TEMP/dist/Ardia$BUILD-"*.delta)
+          gh release create "build-$BUILD" "${assets[@]}" \
             --target "$(git rev-parse HEAD)" --title "Ardia Custom $BUILD" \
             --notes-file "$RUNNER_TEMP/notes.md" --latest
           gh release list --limit 100 --json tagName,createdAt \

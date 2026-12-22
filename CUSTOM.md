@@ -42,7 +42,7 @@ The fork opens the same data folder as the installed Ardia (`~/Library/Applicati
 
 - Every Monday it runs `scripts/custom/update.sh`, which rebases `main` onto the newest upstream commit whose prebuilt macOS engine is published. That can be a few commits behind upstream's tip when Ardia has just changed the engine. If the rebase moved `main`, it pushes and builds. A rebase conflict fails the run, and GitHub emails you.
 - A push to `main` builds too, and so does running the workflow by hand.
-- Each build is published as a GitHub release (`build-<UTC timestamp>`) with `Ardia-<build>.zip` and `appcast.xml`. The 10 newest are kept.
+- Each build publishes a full `Ardia-<build>.zip`, `appcast.xml` and signed Sparkle patches from up to three recent builds. The runner verifies each previous archive, applies each patch to a scratch copy and keeps only patches smaller than the full update. Older or incompatible installations use the full ZIP. The 10 newest releases are kept.
 - The app checks `releases/latest/download/appcast.xml` with Sparkle, Ardia's built-in updater. Use **Check for Updates…** to check immediately.
 
 Push completed changes directly to the fork's `main` by default. The [live appcast](https://github.com/jakobdkunz/ardia/releases/latest/download/appcast.xml) identifies builds by their UTC timestamp in `sparkle:version`. Consecutive builds can share the same display version.

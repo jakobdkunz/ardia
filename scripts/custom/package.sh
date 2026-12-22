@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 022
 
 app="${1:?usage: package.sh <Ardia.app> <out dir>}"
 out="${2:?usage: package.sh <Ardia.app> <out dir>}"
@@ -48,16 +49,5 @@ echo "==> Zip and appcast"
 mkdir -p "$out"
 zip="$out/Ardia-$BUILD.zip"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
-mkdir "$work/feed"
-cp "$zip" "$work/feed/"
-"$work/sparkle/bin/generate_appcast" --ed-key-file "$SPARKLE_KEY_FILE" --download-url-prefix "$DOWNLOAD_PREFIX" \
-  --maximum-deltas 0 -o "$out/appcast.xml" "$work/feed"
-grep -q "sparkle:edSignature" "$out/appcast.xml" || {
-  echo "package: the appcast has no EdDSA signature" >&2
-  exit 1
-}
-grep -q "<sparkle:version>$BUILD</sparkle:version>" "$out/appcast.xml" || {
-  echo "package: the appcast doesn't list build $BUILD" >&2
-  exit 1
-}
+SPARKLE_BIN="$work/sparkle/bin" python3 -I "$root/scripts/custom/appcast.py" "$app" "$out" "$work"
 echo "ready: $zip"
