@@ -13,11 +13,8 @@ BASE_COUNT = 3
 FAILURES = (OSError, ValueError, ET.ParseError, subprocess.SubprocessError)
 
 
-def previous_builds(repository, build):
-    tags = subprocess.check_output([
-        "gh", "api", f"repos/{repository}/releases?per_page=10",
-        "--jq", ".[] | select(.draft == false and .prerelease == false) | .tag_name",
-    ], text=True, timeout=45)
+def previous_builds(build):
+    tags = subprocess.check_output(["git", "tag", "--list", "build-*"], cwd=ROOT, text=True)
     builds = [tag[6:] for tag in tags.splitlines() if re.fullmatch(r"build-[0-9]{12}", tag)]
     return sorted((b for b in builds if b < build), reverse=True)[:BASE_COUNT]
 
@@ -41,8 +38,9 @@ def verify(enclosure, path, url, verifier, public_key):
 
 
 def fetch(url, path):
-    subprocess.run(["curl", "-fsSL", "--retry", "2", "--connect-timeout", "15",
-                    "--max-time", "180", "-o", path, url], check=True, timeout=360)
+    subprocess.run(["curl", "-fsSL", "--retry", "4", "--retry-all-errors", "--retry-delay", "10",
+                    "--connect-timeout", "15", "--max-time", "180", "-o", path, url],
+                   check=True, timeout=360)
 
 
 def prepare_base(old, prefix, work, cache, verifier, public_key):
@@ -124,8 +122,8 @@ def main(app, out, work):
     shutil.copyfile(archive, feed / archive.name)
     bases = []
     try:
-        previous = previous_builds(os.environ["GITHUB_REPOSITORY"], build)
-    except (KeyError, *FAILURES) as error:
+        previous = previous_builds(build)
+    except FAILURES as error:
         print(f"::warning::Could not list earlier builds: {error}")
         previous = []
     releases = prefix.removesuffix(f"build-{build}/")

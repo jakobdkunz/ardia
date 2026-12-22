@@ -124,7 +124,15 @@ jobs:
       - name: Release
         if: steps.sync.outputs.build == 'true'
         run: |
-          git fetch -q https://github.com/ardia-browser/ardia.git main
+          retry_network() {
+            local delay
+            for delay in 5 15 30; do
+              "$@" && return 0
+              sleep "$delay"
+            done
+            "$@"
+          }
+          retry_network git fetch -q https://github.com/ardia-browser/ardia.git main
           base="$(git merge-base HEAD FETCH_HEAD)"
           {
             echo "Built from $(git rev-parse --short HEAD): $(git log -1 --format=%s)"
@@ -133,10 +141,10 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           shopt -s nullglob
           assets=("$RUNNER_TEMP/dist/Ardia-$BUILD.zip" "$RUNNER_TEMP/dist/appcast.xml" "$RUNNER_TEMP/dist/Ardia$BUILD-"*.delta)
-          gh release create "build-$BUILD" "${assets[@]}" \
+          retry_network gh release create "build-$BUILD" "${assets[@]}" \
             --target "$(git rev-parse HEAD)" --title "Ardia Custom $BUILD" \
             --notes-file "$RUNNER_TEMP/notes.md" --latest
-          gh release list --limit 100 --json tagName,createdAt \
+          retry_network gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
             while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
       - name: Forget signing identity

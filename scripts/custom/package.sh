@@ -17,7 +17,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 echo "==> Sparkle $sparkle_version"
-curl -fsSL --retry 3 -o "$work/sparkle.tar.xz" \
+curl -fsSL --retry 4 --retry-all-errors --retry-delay 10 -o "$work/sparkle.tar.xz" \
   "https://github.com/sparkle-project/Sparkle/releases/download/$sparkle_version/Sparkle-$sparkle_version.tar.xz"
 [ "$(shasum -a 256 "$work/sparkle.tar.xz" | awk '{ print $1 }')" = "$sparkle_sha" ] || {
   echo "package: the Sparkle tarball doesn't match its pinned SHA-256" >&2

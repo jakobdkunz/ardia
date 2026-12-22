@@ -22,7 +22,7 @@ class CustomUpdates(unittest.TestCase):
         self.delta = f"Ardia{self.build}-{self.old}.delta"
         (self.out / self.zip).write_bytes(b"full")
         self.env = patch.dict(os.environ, {
-            "BUILD": self.build, "DOWNLOAD_PREFIX": self.prefix, "GITHUB_REPOSITORY": "example/ardia",
+            "BUILD": self.build, "DOWNLOAD_PREFIX": self.prefix,
             "SPARKLE_BIN": "bin", "SPARKLE_KEY_FILE": "key", "RUNNER_TOOL_CACHE": str(self.work),
         }, clear=True)
         self.env.start()
@@ -33,7 +33,7 @@ class CustomUpdates(unittest.TestCase):
             self.build, "202612230000", "202612120000", "202612140000", "202612150000", self.old, "invalid",
         ])
         with patch.object(appcast.subprocess, "check_output", return_value=tags):
-            self.assertEqual(appcast.previous_builds("example/ardia", self.build),
+            self.assertEqual(appcast.previous_builds(self.build),
                              [self.old, "202612150000", "202612140000"])
 
     def run_package(self, *, patch_signature="valid", zip_signature="valid", skip=False):
